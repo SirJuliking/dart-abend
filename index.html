@@ -933,6 +933,7 @@ async function admRpcTest() {
 let clTab = 'web';
 const CHANGELOG = [
   { d: '29.11.2026', web: [
+    'Kamera: Nach dem Verlassen und Zurückkehren in die App starten Kamera und Videobilder automatisch wieder (eingefrorene Bilder, beendete Kamera, hängende Verbindung); der Match-Stand wird dabei nachgeladen',
     '„Single Out“ heißt jetzt „Straight Out“ (überall in der App; bestehende Matches bleiben unverändert)'
   ], adm: [] },
   { d: '28.11.2026', web: [
@@ -1724,6 +1725,45 @@ async function startCam(as) {
   const t = tile('me', camLabel('me')); t.querySelector('video').srcObject = stream; t.hidden = false; updBox();
   sig({ t: 'hello' }); sig({ t: 'as', p: camAs }); render();
 }
+
+// Zurück in der App (oder Netz wieder da): Der Browser pausiert im Hintergrund Kamera und Videos.
+// Darum: Videos wieder abspielen, eigene Kamera neu starten falls sie beendet wurde, hängende Verbindungen neu aufbauen, Match-Stand nachladen.
+let backT = 0;
+async function restartCam() {
+  clearInterval(camTimer); [stream, raw].forEach(x => x && x.getTracks().forEach(t => t.stop()));
+  try { raw = await navigator.mediaDevices.getUserMedia({ video: { facingMode: S.cam, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); }
+  catch (e) { stream = raw = null; camAs = -1; sig({ t: 'camoff' }); dropTile('me'); toast('Kamera nicht mehr verfügbar, bitte neu starten'); return render(); }
+  const cap = raw.getVideoTracks()[0].getCapabilities ? raw.getVideoTracks()[0].getCapabilities() : {};
+  zoomHW = cap.zoom || null; Z = 1; panX = panY = .5;
+  stream = zoomHW ? raw : digital(raw);
+  const t = tile('me', camLabel('me')); t.querySelector('video').srcObject = stream; t.hidden = false; updBox();
+  const tr = vt(); Object.values(pcs).forEach(pc => pc.getSenders().forEach(x => x.replaceTrack(tr).catch(() => {})));
+  sig({ t: 'as', p: camAs }); render();
+}
+async function comeBack() {
+  if (!match) return;
+  const now = Date.now(); if (now - backT < 2000) return; backT = now;
+  const id = match.id;
+  db.from('matches').select('state').eq('id', id).maybeSingle().then(({ data }) => {
+    const n = data && data.state;
+    if (!n || !n.cfg || !n.ev || !match || match.id !== id || pend > 0 || sqRun || (n.v != null && n.v < (match.st.v || 0))) return;
+    if (JSON.stringify(n.ev) !== JSON.stringify(match.st.ev)) { match.st = n; render(); }
+  }).catch(() => {});
+  const before = {};
+  document.querySelectorAll('#camBox .tile').forEach(x => { const v = x.querySelector('video'); if (v) { v.play().catch(() => {}); before[x.id] = v.currentTime; } });
+  await wait(1500);
+  if (!match || match.id !== id) return;
+  if (stream && raw) { const tr = raw.getVideoTracks()[0]; if (!tr || tr.readyState === 'ended' || tr.muted) await restartCam(); }
+  let bad = false;
+  Object.entries(pcs).forEach(([k, pc]) => {
+    const tl = document.getElementById('t-' + k), v = tl && tl.querySelector('video');
+    const frozen = tl && !tl.hidden && v && before[tl.id] !== undefined && v.currentTime === before[tl.id];
+    if (!['connected', 'connecting', 'new'].includes(pc.connectionState) || frozen) { try { pc.close(); } catch (e) {} delete pcs[k]; bad = true; }
+  });
+  if (bad && camCh) sig({ t: 'hello' });
+}
+if (document.addEventListener) document.addEventListener('visibilitychange', () => { if (!document.hidden) comeBack(); });
+addEventListener('pageshow', comeBack); addEventListener('online', comeBack);
 
 // ---------- Clips: letzte Aufnahme und Gewinnwurf speichern ----------
 // Zwei Aufnahmen laufen versetzt im Hintergrund und werden nach 2 x Clip-Länge neu gestartet.

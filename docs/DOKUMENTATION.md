@@ -199,6 +199,7 @@ Zugang: Einstellungen → Mehr → Admin-Bereich, Passwort **6789**. Reiter:
 - **Technik:** WebRTC. Das Bild geht direkt zwischen den Geräten. Abgemacht wird über den Supabase-Kanal `cam<Match-ID>` (Broadcast).
 - **Zuordnung:** Beim Start wählt man einen Spieler (oder keinen). Nachricht `{t:'as', p}` teilt die Zuordnung den anderen mit. Beim Zuschauen zeigt die App die Kamera des werfenden Spielers, sonst die eigene.
 - **Clips:** Pro sichtbarer Kachel läuft ein Zwischenspeicher; nach dem Wurf lässt sich der Clip ansehen und speichern.
+- **Zurück in der App:** Beim Wiederöffnen (`visibilitychange`, `pageshow`, `online`) läuft `comeBack()`: Videos werden neu abgespielt, die eigene Kamera wird neu gestartet, wenn ihre Spur beendet wurde (`restartCam`), hängende oder eingefrorene Verbindungen werden geschlossen und per erneutem `hello` neu aufgebaut, und der Match-Stand wird nachgeladen.
 - **Grenzen:** In manchen Netzen (Mobilfunk, strenge Router) klappt die direkte Verbindung nicht. Dann hilft ein TURN-Server (`TURN_APP` in `config.js`, z. B. kostenlos bei metered.ca). Funktioniert nur über https.
 
 ## 10. Ansagen und Sprachpakete
