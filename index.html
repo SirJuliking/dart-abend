@@ -154,7 +154,7 @@ function routeAny(r, max = 3, rule = 'double') {
   if (max >= 3) for (const a of D) for (const b of D) for (const f of F) if (a.v + b.v + f.v === r) return [a.l, b.l, f.l];
   return null;
 }
-const RL = { single: 'Single Out', double: 'Double Out', master: 'Master Out' };
+const RL = { single: 'Straight Out', double: 'Double Out', master: 'Master Out' };
 const lbl = ([m, x]) => !m ? '0' : (m === 2 && x === 25 ? 'Bull' : (m === 1 ? '' : m === 2 ? 'D' : 'T') + x);
 
 // ---------- Spiellogik: Zustand wird aus der Wurfliste berechnet ----------
@@ -197,7 +197,7 @@ function newView() {
   const opt = (arr, cur, f) => arr.map(n => `<option value="${n}" ${cur === n ? 'selected' : ''}>${f(n)}</option>`).join('');
   return `<div class="wrap"><div class="top"><button class="ghost" onclick="nav('home')">‹ Start</button><button class="ghost" onclick="toggleSet()" aria-label="Einstellungen">⚙</button></div><h1>Neues Match</h1>
   <div class="card"><div class="lbl">Spieler</div>
-  ${names.map((n, i) => `<div class="prow"><span class="pn">${i + 1}</span><input class="in" placeholder="Name" aria-label="Spieler ${i + 1}" value="${esc(n)}" onchange="names[${i}]=this.value"><select class="in ${i >= 2 ? '' : 'w2'}" aria-label="Check-out-Regel" onchange="outs[${i}]=this.value">${[['double','Double Out'],['master','Master Out'],['single','Single Out']].map(([v, l]) => `<option value="${v}" ${outs[i] === v ? 'selected' : ''}>${l}</option>`).join('')}</select>${i >= 2 ? `<button class="ghost px" aria-label="Spieler ${i + 1} entfernen" onclick="delP(${i})">✕</button>` : ''}</div>`).join('')}
+  ${names.map((n, i) => `<div class="prow"><span class="pn">${i + 1}</span><input class="in" placeholder="Name" aria-label="Spieler ${i + 1}" value="${esc(n)}" onchange="names[${i}]=this.value"><select class="in ${i >= 2 ? '' : 'w2'}" aria-label="Check-out-Regel" onchange="outs[${i}]=this.value">${[['double','Double Out'],['master','Master Out'],['single','Straight Out']].map(([v, l]) => `<option value="${v}" ${outs[i] === v ? 'selected' : ''}>${l}</option>`).join('')}</select>${i >= 2 ? `<button class="ghost px" aria-label="Spieler ${i + 1} entfernen" onclick="delP(${i})">✕</button>` : ''}</div>`).join('')}
   ${names.length < 4 ? '<button class="ghost addp" onclick="addP()">+ Spieler hinzufügen</button>' : ''}
   ${chips()}
   </div>
@@ -755,7 +755,7 @@ function tsetup() {
   return `<div class="wrap"><div class="top"><button class="ghost" onclick="nav('home')">‹ Start</button><button class="ghost" onclick="toggleSet()" aria-label="Einstellungen">⚙</button></div><h1>Training</h1>
   <p class="mute">Nur für dich allein. Die Ergebnisse stehen im Spielerprofil unter „Training“, nicht im Ranking.</p>
   <div class="card"><input class="in" placeholder="Dein Name" value="${esc(tname)}" onchange="tname=this.value" oninput="tname=this.value">${chipsT}
-  <select class="in" aria-label="Check-out-Regel" onchange="trule=this.value">${[['double', 'Double Out'], ['master', 'Master Out'], ['single', 'Single Out']].map(([v, l]) => `<option value="${v}" ${trule === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+  <select class="in" aria-label="Check-out-Regel" onchange="trule=this.value">${[['double', 'Double Out'], ['master', 'Master Out'], ['single', 'Straight Out']].map(([v, l]) => `<option value="${v}" ${trule === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
   <div class="seg"><button class="${tkind === 'fin' ? 'on' : ''}" onclick="tkind='fin';tn=10;render()">Finishing</button><button class="${tkind === 'sc' ? 'on' : ''}" onclick="tkind='sc';tn=10;render()">Scoring</button><button class="${tkind === 'leg' ? 'on' : ''}" onclick="tkind='leg';render()">Legs</button></div>
   <div class="card">${o}<button class="main" onclick="trainGo()">Training starten</button></div>
   <button class="ghost" style="width:100%" onclick="openTrain()">Meine Trainingsstatistik</button></div>`;
@@ -932,6 +932,9 @@ async function admRpcTest() {
 }
 let clTab = 'web';
 const CHANGELOG = [
+  { d: '29.11.2026', web: [
+    '„Single Out“ heißt jetzt „Straight Out“ (überall in der App; bestehende Matches bleiben unverändert)'
+  ], adm: [] },
   { d: '28.11.2026', web: [
     'Chat im Match: Knopf links unten, Nachrichten live für alle im Match (Spieler und Zuschauer), mit Hinweis bei neuen Nachrichten; nichts wird gespeichert',
     'Checkout-Hilfe überarbeitet: übliche Checkout-Karte (z. B. 141 = T20 T19 D12), bei kleinen Resten das beste erreichbare Doppel (D16, D8, D20 …)',
