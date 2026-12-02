@@ -50,6 +50,7 @@ Gebaut mit: reinem HTML, CSS und JavaScript in einer Datei (`index.html`), Supab
 | Pfad | Inhalt |
 |---|---|
 | `index.html` | Die komplette App (ca. 1800 Zeilen: CSS, HTML-Grundgerüst, JavaScript) |
+| `stats.js` | Statistik-Engine und Darstellung der Statistik-Seiten (reine Rechnung, ohne Datenbank; `Stats` im Browser, `require` in Node-Tests) |
 | `config.js` | Supabase-URL und öffentlicher Schlüssel, optional TURN-Zugang für die Kamera |
 | `manifest.json` | App-Beschreibung für die Installation auf dem Homescreen |
 | `sw.js` | Minimaler Service Worker (macht installierbar, speichert nichts zwischen) |
@@ -117,7 +118,10 @@ Datei auf GitHub ändern oder hochladen und „Commit". Vercel veröffentlicht a
 - Ansagen: Punktzahl, Rest, Check-out-Hinweis, Bust, Leg gewonnen „mit dem 1., 2. oder 3. Dart", Match gewonnen.
 
 ### Statistik
-- **Endscreen:** Schnitt, Höchstwurf, 100+/140+/180, Checkout-Quote, First-9-Schnitt u. a.
+Rechenregeln (Kurzfassung, Einzelheiten in der Spezifikation): Eine Bust-Aufnahme zählt 0 Punkte und nur die geworfenen Darts. Ein Checkout-Versuch ist jeder Dart bei einem Rest, der mit einem Dart checkbar ist (je nach Modus). Der Rest-Typ ist das einfachste Feld (Single vor Double vor Triple). Die Scoring-Phase endet über 170. Mehr als zwei Spieler werden als Tabelle mit allen Spielern dargestellt, Gegnerwerte (Punish Quote) beziehen sich dann auf alle anderen. Angenommen (nicht vorgegeben): 57/60-Trefferrate bezieht sich auf alle Aufnahmen, 301 und eigene Startzahlen zählen im selben Bereich wie 501, der Bereich „Vorsprung“ gilt für beide Spieler des Spiels, und „Bester Game-Average“ der Formkurve ist der beste Wert der letzten 100 Legs.
+- **Endscreen:** drei Seiten nach der Spezifikation vom 02.12.2026 (Übersicht, Details, Checkout mit Zählern, Heatmap und Wurfverteilung). Berechnung und Darstellung stehen in `stats.js`.
+- **Profil, Tab „Statistik“:** dieselben Werte über alle Spiele eines Spielers (ohne Gegnerspalte), Filter nach Modus (Double, Master, Straight, Vorsprung) und Zeitraum (letzte 10/30/100 Legs, dieses Jahr, gesamt), dazu Formkurve je Modus.
+- **Vorsprung:** Im Neuen Match lässt sich ein Spieler mit 100 Punkten weniger starten (`cfg.sp`, z. B. `[401, 0]`). Solche Legs bilden für Spiellevel und Formkurve einen eigenen Bereich.
 - **Ranking** sortierbar, mit Verlaufsdiagramm (Punkt antippen oder mit der Maus darüberfahren zeigt Name, Average und Matchnummer).
 - **Profil** je Spieler: Kennzahlen, Dartscheibe mit Trefferverteilung (Heatmap) und **Tabellenansicht**, Duelle gegeneinander, Matchverlauf.
 - Spieler lassen sich im Ranking ausblenden (ihre Matches zählen für die Gegner weiter), einzelne Matches im Verlauf separat; alles lässt sich wieder einblenden.
@@ -145,7 +149,7 @@ Tabelle `matches` (eine Zeile pro Eintrag):
 ### `state` eines Matches
 ```json
 {
-  "cfg": { "start": 501, "legs": 3, "sets": 1, "players": ["Ann","Ben"], "outs": ["double","double"] },
+  "cfg": { "start": 501, "legs": 3, "sets": 1, "players": ["Ann","Ben"], "outs": ["double","double"], "sp": [401, 0] },   // sp (optional): abweichende Startzahl je Spieler (Vorsprung)
   "ev":  [[3,20],[1,5],[0,0]],   // jeder Dart: [Multiplikator, Zahl]; 0,0 = Fehlwurf, [2,25] = Bull
   "ph":  "…",                      // Hash des Spielercodes
   "vc":  "…",                      // Zuschauercode

@@ -14,6 +14,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Karla:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
+<script src="stats.js"></script>
 <style>
 :root{--bg:#14282A;--panel:#1C3538;--line:#2C4A4D;--chalk:#F1EFE8;--mute:#8FA8A4;--red:#E4483D;--green:#3DAA74}
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -87,6 +88,24 @@ th{color:var(--mute);font-weight:400;font-size:.8rem}
 .th.on{color:var(--chalk);font-weight:700}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
 td.bst{color:var(--green);font-weight:700}
+.sr,.sr1,.srn{border-bottom:1px solid var(--line)}
+.sr{display:grid;grid-template-columns:1fr minmax(112px,1.1fr) 1fr;align-items:center;gap:6px;padding:9px 0}
+.sr .m,.sr1 .m,.srn .m{color:var(--mute);font-size:.85rem;text-align:center}
+.sr1 .m{text-align:left}
+.m small{display:block;font-size:.72rem;opacity:.8}
+.v{font-family:Oswald,sans-serif;font-size:1.25rem;line-height:1.15}
+.v small{display:block;font-family:Karla,sans-serif;font-size:.72rem;color:var(--mute)}
+.v.l{text-align:left}.v.r{text-align:right}.v.c{text-align:center}.v.bst{color:var(--green)}
+.nm .v{font-size:1rem;font-weight:700;overflow:hidden;text-overflow:ellipsis}
+.sr1{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0}
+.srn{padding:9px 0}.srn .vs{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:6px}
+.sh{font-family:Oswald,sans-serif;font-size:1.05rem;margin:20px 0 4px;font-weight:500}
+.cal{display:block;height:4px;border-radius:2px;background:var(--line);margin-top:4px;overflow:hidden}.cal b{display:block;height:100%;background:var(--chalk)}
+.hm{margin:10px 0 14px}.hg{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:6px}
+.hc{border-radius:8px;padding:5px 2px;text-align:center;line-height:1.2;background:var(--bg)}
+.hc b{display:block;color:var(--mute);font-size:.72rem}.hc span{display:block;font-weight:700;font-size:.85rem}.hc small{display:block;color:var(--mute);font-size:.65rem;min-height:.8em}
+.hc.h0{opacity:.55}.hc.h1{background:rgba(228,72,61,.35)}.hc.h2{background:rgba(242,193,78,.3)}.hc.h3{background:rgba(61,170,116,.4)}
+.mc .card{margin:10px 0}.flt{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
 .et th:nth-child(n+2),.et td:nth-child(n+2){text-align:right}
 .cust{margin:0;text-align:center}.cust.on{border-color:var(--chalk);border-width:2px;font-weight:700}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}
@@ -115,7 +134,7 @@ details summary{cursor:pointer;color:var(--mute);margin:6px 0}
 const db = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY);
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let names = ['', ''], outs = ['double', 'double'], watch = false, vtab = 'throws', psec = '', showPc = false, shareOpen = false, start = 501, legsW = 3, setsW = 1, match = null, channel = null, mult = 1;
+let names = ['', ''], outs = ['double', 'double'], watch = false, vtab = 'throws', psec = '', showPc = false, shareOpen = false, start = 501, lead = -1, legsW = 3, setsW = 1, match = null, channel = null, mult = 1;
 
 // ---------- Checkout-Weg (Double-Out) ----------
 const D = [];
@@ -160,7 +179,8 @@ const lbl = ([m, x]) => !m ? '0' : (m === 2 && x === 25 ? 'Bull' : (m === 1 ? ''
 // ---------- Spiellogik: Zustand wird aus der Wurfliste berechnet ----------
 function calc(cfg, ev) {
   const n = cfg.players.length;
-  const P = cfg.players.map((name, i) => ({ name, rule: (cfg.outs || [])[i] || 'double', rem: cfg.start, legs: 0, sets: 0, v: [] }));
+  const st0 = i => (cfg.sp && cfg.sp[i]) || cfg.start; // Vorsprung: einzelne Spieler können mit weniger Punkten starten
+  const P = cfg.players.map((name, i) => ({ name, rule: (cfg.outs || [])[i] || 'double', rem: st0(i), legs: 0, sets: 0, v: [] }));
   let leg = 0, starter = 0, turn = 0, cur = null, winner = null;
   for (let ei = 0; ei < ev.length; ei++) {
     const [m, x] = ev[ei];
@@ -175,7 +195,7 @@ function calc(cfg, ev) {
     } else if (after === 0) {
       cur.win = true; p.v.push(cur); cur = null; p.legs++;
       if (p.legs >= cfg.legs) { p.sets++; P.forEach(q => q.legs = 0); if (p.sets >= cfg.sets) winner = turn; }
-      if (winner === null) { leg++; P.forEach(q => q.rem = cfg.start); starter = (starter + 1) % n; turn = starter; } else p.rem = 0;
+      if (winner === null) { leg++; P.forEach((q, qi) => q.rem = st0(qi)); starter = (starter + 1) % n; turn = starter; } else p.rem = 0;
     } else if (cur.d.length === 3) {
       p.rem = after; p.v.push(cur); cur = null; turn = (turn + 1) % n;
     } else p.rem = after;
@@ -192,7 +212,7 @@ function setCust(vn, v) {
   if (vn === 'start') start = n; else tstart = n;
   render();
 }
-function delP(i) { if (names.length <= 2) return; names.splice(i, 1); outs.splice(i, 1); render(); }
+function delP(i) { if (names.length <= 2) return; names.splice(i, 1); outs.splice(i, 1); if (lead === i) lead = -1; else if (lead > i) lead--; render(); }
 function newView() {
   const opt = (arr, cur, f) => arr.map(n => `<option value="${n}" ${cur === n ? 'selected' : ''}>${f(n)}</option>`).join('');
   return `<div class="wrap"><div class="top"><button class="ghost" onclick="nav('home')">‹ Start</button><button class="ghost" onclick="toggleSet()" aria-label="Einstellungen">⚙</button></div><h1>Neues Match</h1>
@@ -204,7 +224,8 @@ function newView() {
   <div class="card"><div class="lbl">Spiel</div>
   <div class="seg" style="margin-top:0"><button class="${start===301?'on':''}" onclick="start=301;render()">301</button><button class="${start===501?'on':''}" onclick="start=501;render()">501</button>${custIn(start, 'start')}</div>
   <label class="fl">Legs pro Satz</label><select class="in" onchange="legsW=+this.value">${opt([1,2,3,4,5], legsW, n => n + (n > 1 ? ' Legs' : ' Leg'))}</select>
-  <label class="fl">Sätze zum Sieg</label><select class="in" onchange="setsW=+this.value">${opt([1,2,3,4,5], setsW, n => n + (n > 1 ? ' Sätze' : ' Satz'))}</select></div>
+  <label class="fl">Sätze zum Sieg</label><select class="in" onchange="setsW=+this.value">${opt([1,2,3,4,5], setsW, n => n + (n > 1 ? ' Sätze' : ' Satz'))}</select>
+  ${start > 102 ? `<label class="fl">Vorsprung (100 Punkte weniger)</label><select class="in" aria-label="Vorsprung" onchange="lead=+this.value"><option value="-1" ${lead < 0 ? 'selected' : ''}>Kein Vorsprung</option>${names.map((n, i) => `<option value="${i}" ${lead === i ? 'selected' : ''}>${esc(n.trim() || 'Spieler ' + (i + 1))} startet mit ${start - 100}</option>`).join('')}</select>` : ''}</div>
   <button class="main" style="padding:16px;font-size:1.1rem" onclick="create()">Match starten</button>
   </div>`;
 }
@@ -320,25 +341,35 @@ function mstats(c) {
     return m;
   });
 }
+// ---------- Statistik-Seiten (Berechnung und Darstellung in stats.js) ----------
+let spage = 0, gpage = 0, sfMode = 'all', sfPer = 'all', HX = null, HXk = '', HA = null, histId = '';
+function histAll() { return HA ??= Stats.hist(VIS); }
+function histGame() {   // Historie mit dem aktuellen Match an seiner Stelle (ohne Zwischenspeicher des Matches selbst)
+  const k = match.id + '|' + match.st.ev.length + '|' + VIS.length;
+  if (HX && HXk === k) return HX;
+  const rows = VIS.filter(r => r.id !== match.id), cur = VIS.find(r => r.id === match.id);
+  const fresh = { id: match.id, created_at: cur ? cur.created_at : new Date().toISOString(), state: match.st };
+  rows.push(fresh); rows.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+  HX = Stats.hist(rows); HXk = k; return HX;
+}
+function ensureHist() {   // Spiellevel braucht die frühere Historie, einmal pro Match nachladen
+  if (histId === match.id) return;
+  histId = match.id; const id = match.id;
+  loadStatsData().then(ok => { if (ok && match && match.id === id && view !== 'stats') render(); });
+}
+function setSp(n) { spage = n; const y = scrollY; render(); scrollTo(0, y); }
+function statBox(c) {
+  ensureHist();
+  const cfg = match.st.cfg, H = histGame(), d = Stats.gameData(cfg, c, match.id, H, H.idx[match.id]);
+  const tabs = ['Übersicht', 'Details', 'Checkout'].map((t, i) => `<button class="${spage === i ? 'on' : ''}" onclick="setSp(${i})">${t}</button>`).join('');
+  return `<div class="mute sm" style="margin-top:14px">${esc(d.head)}</div><div class="seg">${tabs}</div>${Stats.gameHtml(d, spage)}<p class="mute sm">Seite ${spage + 1} von 3 · ${Stats.TITLES[spage]}</p>`;
+}
 function endView(c) {
   const M = mstats(c), cfg = match.st.cfg, legs = M.map(m => m.legs).join(' : ');
-  const rows = [
-    ['Average', m => m.avg, m => m.avg.toFixed(1), 1], ['First 9', m => m.f9, m => m.f9.toFixed(1), 1],
-    ['180er', m => m.h180, m => m.h180, 1], ['140+', m => m.h140, m => m.h140, 1], ['100+', m => m.h100, m => m.h100, 1],
-    ['Höchstes Finish', m => m.hf, m => m.hf || '–', 1],
-    ['Checkout-Quote', m => m.ch ? m.co / m.ch : 0, m => m.ch ? Math.round(m.co / m.ch * 100) + '% (' + m.co + '/' + m.ch + ')' : '–', 1],
-    ['Schnellstes Leg', m => m.best || 999, m => m.best ? m.best + ' Darts' : '–', -1],
-    ['Darts gesamt', m => m.darts, m => m.darts, 0]
-  ];
-  const tr = rows.map(([l, g, f, dir]) => {
-    const vals = M.map(g), top = dir === 1 ? Math.max(...vals) : Math.min(...vals);
-    const mark = dir !== 0 && new Set(vals).size > 1 && (dir === 1 ? top > 0 : top < 999);
-    return `<tr><td>${l}</td>${M.map((m, i) => `<td class="${mark && vals[i] === top ? 'bst' : ''}">${f(m)}</td>`).join('')}</tr>`;
-  }).join('');
   return `<div class="card win"><div class="mute sm">Spiel beendet</div><h2 style="font-size:1.9rem">${esc(c.P[c.winner].name)} gewinnt</h2>
   <div class="num" style="font-size:2.8rem">${cfg.sets > 1 ? c.P.map(p => p.sets).join(' : ') : legs}</div>
   <div class="mute sm">${cfg.sets > 1 ? 'Sätze, Legs insgesamt ' + legs : 'Legs'}</div>
-  <div style="overflow-x:auto;margin-top:12px"><table class="et"><tr><th></th>${c.P.map(p => `<th style="max-width:90px;overflow:hidden;text-overflow:ellipsis">${esc(p.name)}</th>`).join('')}</tr>${tr}</table></div>
+  ${statBox(c)}
   ${throwLog(c)}
   ${clipWin()}
   ${watch ? '' : '<button class="main" onclick="rematch()">Revanche</button><button class="ghost" style="width:100%;margin-top:8px" onclick="undo()">Letzten Dart korrigieren</button>'}
@@ -405,7 +436,7 @@ function pick(i) {
   }
   render();
 }
-function recompute() { VIS = ROWS.filter(r => r.state.cfg && !HID.hm.includes(r.id)); SC = agg(VIS); }
+function recompute() { VIS = ROWS.filter(r => r.state.cfg && !HID.hm.includes(r.id)); SC = agg(VIS); HA = null; HX = null; }
 function nav(v) { view = v; if (v === 'join') { LIVE = null; loadLive(); } render(); scrollTo(0, 0); }
 async function loadStatsData() {
   const [r] = await Promise.all([db.from('matches').select('id,created_at,state').eq('finished', true).order('created_at'), loadHid()]);
@@ -476,6 +507,21 @@ function statsView() {
   <div class="card"><h2>Average-Verlauf</h2>${chart(list, SC.total, s => colorOf(s.n))}
   <div style="margin-top:10px">${[...list].sort((a, b) => avg(b) - avg(a)).map(s => `<div class="crow"><span class="nm"><span class="dot" style="background:${colorOf(s.n)}"></span>${esc(s.n)}</span><div class="bar"><i style="width:${avg(s) / mx * 100}%;background:${colorOf(s.n)}"></i></div><span>${avg(s).toFixed(1)}</span></div>`).join('')}</div>
   <p class="mute sm">Ø = Punkte pro 3 Darts. Der Verlauf zeigt die letzten 20 Matches. Gezählt werden nur beendete Matches.</p></div></div>`;
+}
+
+// ---------- Gesamtstatistik eines Spielers (Berechnung in stats.js) ----------
+function setF(k, v) { if (k === 'm') sfMode = v; else sfPer = v; const y = scrollY; render(); scrollTo(0, y); }
+function setGp(n) { gpage = n; const y = scrollY; render(); scrollTo(0, y); }
+function totalStats(k) {
+  const H = histAll(), d = Stats.totalData(VIS, H, k, sfMode, sfPer);
+  const chip = (on, f, l) => `<button class="chip ${on ? 'on' : ''}" onclick="${f}">${l}</button>`;
+  const fm = [['all', 'Alle Modi'], ['double', 'Double Out'], ['master', 'Master Out'], ['single', 'Straight Out'], ['hcp', 'Vorsprung']].map(([v, l]) => chip(sfMode === v, `setF('m','${v}')`, l)).join('');
+  const fp = [[10, 'Letzte 10 Legs'], [30, '30 Legs'], [100, '100 Legs'], ['y', 'Dieses Jahr'], ['all', 'Gesamt']].map(([v, l]) => chip(sfPer === v, `setF('p',${typeof v === 'string' ? "'" + v + "'" : v})`, l)).join('');
+  const tabs = ['Übersicht', 'Details', 'Checkout'].map((t, i) => `<button class="${gpage === i ? 'on' : ''}" onclick="setGp(${i})">${t}</button>`).join('');
+  return `<div class="lbl" style="margin:14px 2px 6px">Formkurve je Modus</div>${Stats.cardsHtml(d.cards) || '<p class="mute sm">Noch keine vollständigen Legs.</p>'}
+  <div class="lbl" style="margin:14px 2px 0">Filter</div><div class="flt">${fm}</div><div class="flt">${fp}</div>
+  <div class="card"><div class="mute sm">${d.n} ${d.n === 1 ? 'Leg' : 'Legs'} in der Auswahl</div><div class="seg">${tabs}</div>
+  ${d.empty ? '<p class="mute">Für diesen Filter gibt es keine Daten.</p>' : Stats.totalHtml(d, gpage)}</div>`;
 }
 
 // ---------- Spielerprofil ----------
@@ -556,7 +602,8 @@ function playerView() {
   const o = profile(pk), tr = trainOf(pk), nHid = trainAll(pk).length - tr.length, back = `<div class="top"><button class="ghost" onclick="backTo(pfrom)">‹ ${pfrom === 'stats' ? 'Ranking' : 'Training'}</button><button class="ghost" onclick="toggleSet()" aria-label="Einstellungen">⚙</button></div>`;
   const rest = nHid ? `<button class="ghost" style="width:100%;margin-top:8px" onclick="trainRestore()">Ausgeblendete Trainingsdaten zurückholen (${nHid})</button>` : '';
   if (!o.g && !tr.length) return `<div class="wrap">${back}<h1>${esc(pk)}</h1><p class="mute">Keine sichtbaren Daten.</p>${rest}</div>`;
-  const tabs = `<div class="seg"><button class="${ptab === 'm' || !o.g ? '' : ''}${ptab === 'm' && o.g ? 'on' : ''}" onclick="ptab='m';render()">Matches</button><button class="${ptab === 't' || !o.g ? 'on' : ''}" onclick="ptab='t';render()">Training</button></div>`;
+  const tabs = `<div class="seg"><button class="${ptab === 'm' && o.g ? 'on' : ''}" onclick="ptab='m';render()">Matches</button><button class="${ptab === 's' && o.g ? 'on' : ''}" onclick="ptab='s';render()">Statistik</button><button class="${ptab === 't' || !o.g ? 'on' : ''}" onclick="ptab='t';render()">Training</button></div>`;
+  if (ptab === 's' && o.g) return `<div class="wrap">${back}<h1><span class="dot" style="background:${colorOf(o.n)}"></span>${esc(o.n)}</h1>${tabs}${totalStats(pk)}</div>`;
   if (ptab === 't' || !o.g) return `<div class="wrap">${back}<h1>${esc(o.g ? o.n : tr[0].state.tr.name)}</h1>${o.g ? tabs : ''}${trainTab(tr)}${rest}</div>`;
   const col = colorOf(o.n), tot = o.m.reduce((a, b) => a + b, 0) || 1, pr = x => Math.round(x / tot * 100);
   const kv = [['Average', o.dr ? (o.pts / o.dr * 3).toFixed(1) : '–'], ['First 9', o.f9d ? (o.f9 / o.f9d * 3).toFixed(1) : '–'], ['Ø pro Dart', o.dr ? (o.pts / o.dr).toFixed(1) : '–'],
@@ -932,6 +979,12 @@ async function admRpcTest() {
 }
 let clTab = 'web';
 const CHANGELOG = [
+  { d: '02.12.2026', web: [
+    'Neue Statistik nach jedem Spiel auf 3 Seiten (Übersicht, Details, Checkout): Average, First 9, Checkout Rate, Effective Checkout, Punish Quote, Clutch Faktor, Spiellevel, Scoring Average, Ø 1./2./3. Dart, Trefferraten, Leg-Siegrate, Anwurf-Werte, Leg-Konvertierung, Bestes und Schlechtestes Leg, Leave-Qualität, Bust Rate, Reaktion nach Leg-Verlust, Aufnahmen-Zähler, Checkout-Heatmap und Wurfverteilung; der bessere Wert ist farbig',
+    'Spiellevel (A+ bis D−) pro Modus aus den letzten 100 Legs des Spielers; ab 10 Legs, bis 100 Legs mit Kalibrierungsbalken',
+    'Profil: neuer Tab „Statistik“ mit allen Werten über alle Spiele, Filter nach Modus und Zeitraum (letzte 10, 30, 100 Legs, dieses Jahr, gesamt) und der Formkurve je Modus',
+    'Neues Match: optionaler Vorsprung (ein Spieler startet 100 Punkte tiefer, z. B. mit 401); Legs mit Vorsprung zählen als eigener Bereich'
+  ], adm: [] },
   { d: '29.11.2026', web: [
     'Kamera: Nach dem Verlassen und Zurückkehren in die App starten Kamera und Videobilder automatisch wieder (eingefrorene Bilder, beendete Kamera, hängende Verbindung); der Match-Stand wird dabei nachgeladen',
     '„Single Out“ heißt jetzt „Straight Out“ (überall in der App; bestehende Matches bleiben unverändert)'
@@ -1275,17 +1328,17 @@ async function newVc() {
   for (let i = 0; i < 200; i++) { const c = String(100 + Math.random() * 900 | 0); if (!used.has(c)) return c; }
   return String(100 + Math.random() * 900 | 0);
 }
-async function create(list = names, cfg0 = { start, legs: legsW, sets: setsW }, ol = outs) {
-  const ps = [], os = [];
-  list.forEach((n, i) => { if (n.trim()) { ps.push(n.trim()); os.push(ol[i] || 'double'); } });
+async function create(list = names, cfg0 = { start, legs: legsW, sets: setsW, lead }, ol = outs) {
+  const ps = [], os = [], sp = [];
+  list.forEach((n, i) => { if (n.trim()) { ps.push(n.trim()); os.push(ol[i] || 'double'); sp.push(cfg0.sp ? (cfg0.sp[i] || 0) : cfg0.lead === i && cfg0.start > 102 ? cfg0.start - 100 : 0); } });
   if (ps.length < 2) return toast('Mindestens zwei Spieler eintragen');
   const id = code(), sec = lcode(5), vc = await newVc();
-  const { error } = await db.from('matches').insert({ id, state: { cfg: { ...cfg0, players: ps, outs: os }, ev: [], ph: await sha(sec), vc } });
+  const { error } = await db.from('matches').insert({ id, state: { cfg: { start: cfg0.start, legs: cfg0.legs, sets: cfg0.sets, ...(sp.some(Boolean) ? { sp } : {}), players: ps, outs: os }, ev: [], ph: await sha(sec), vc } });
   if (error) return toast('Match konnte nicht erstellt werden');
   // Wer von Hand eingetragen und gespielt hat, erscheint wieder bei den Vorschlägen
   const back = (HID.hs || []).filter(k => ps.some(n => n.toLowerCase() === k));
   if (back.length) { HID.hs = HID.hs.filter(k => !back.includes(k)); refreshKnown(); saveHid(); }
-  openMatch(id, sec);
+  lead = -1; openMatch(id, sec);
 }
 async function openMatch(id, sec = null) {
   const { data, error } = await db.from('matches').select('state').eq('id', id).maybeSingle();
@@ -1388,7 +1441,8 @@ function undo() {
 function rematch() {
   const cfg = match.st.cfg, ps = [...cfg.players], os = cfg.outs ? [...cfg.outs] : ps.map(() => 'double');
   ps.push(ps.shift()); os.push(os.shift());
-  create(ps, { start: cfg.start, legs: cfg.legs, sets: cfg.sets }, os);
+  const sp = cfg.sp ? [...cfg.sp] : null; if (sp) sp.push(sp.shift());
+  create(ps, { start: cfg.start, legs: cfg.legs, sets: cfg.sets, sp }, os);
 }
 async function share(w) {
   const url = location.origin + location.pathname + '?m=' + match.id + (w || watch ? '' : '&p=' + psec);

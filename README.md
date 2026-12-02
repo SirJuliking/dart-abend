@@ -9,6 +9,7 @@ Der Code ist von Claude geschrieben und wahrscheinlich nicht zu 100 % der beste.
 | Pfad | Inhalt |
 |---|---|
 | `index.html` | Die ganze App (Spiel, Kamera, Ranking, Training, Admin, Changelog) |
+| `stats.js` | Statistik-Berechnung und Seiten |
 | `config.js` | Zugangsdaten für Supabase |
 | `manifest.json`, `sw.js` | Installierbare App (PWA), müssen im Hauptordner bleiben |
 | `aufnehmen.html` | Seite zum Aufnehmen der eigenen Stimme (`/aufnehmen.html`, Zusatz-Paket: `/aufnehmen.html?zusatz`) |
