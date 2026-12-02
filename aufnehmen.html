@@ -42,16 +42,22 @@ const items = [
   ...Array.from({ length: 81 }, (_, i) => 100 + i).filter(n => !BAD.includes(n)).map(n => ({ k: 'n' + n, num: n, say: W(n) + (n === 180 ? '!  (gern mit Schwung)' : '') }))
 ];
 // Zusatz-Modus (aufnehmen.html?zusatz): nur die neuen Ansagen, ergibt sprache2.wav und sprache2.json
-const ZUSATZ = location.search.includes('zusatz');
-if (ZUSATZ) {
+const MODE = location.search.includes('zahlen') ? 'zahlen' : location.search.includes('zusatz') ? 'zusatz' : '';
+const ZUSATZ = MODE !== '';
+if (MODE === 'zahlen') {
+  // Fehlende Zahlen (Aufnahme-Summen 0 und 21 bis 99 ohne 25) und neu aufnehmen: 2, 3, 4, 5. Ergibt sprache3.wav und sprache3.json
+  const nums = [2, 3, 4, 5, 0, ...Array.from({ length: 79 }, (_, i) => 21 + i).filter(n => n !== 25)];
+  items.length = 0; items.push(...nums.map(n => ({ k: 'n' + n, num: n, say: W(n) })));
+}
+if (MODE === 'zusatz') {
   const NEU = [{ k: 'dart1', say: 'mit dem ersten Dart' }, { k: 'dart2', say: 'mit dem zweiten Dart' }, { k: 'dart3', say: 'mit dem dritten Dart' }, { k: 'bust', say: 'Bust' }];
   items.length = 0; items.push(...NEU);
 }
-const SUF = ZUSATZ ? '2' : '';
+const SUF = MODE === 'zusatz' ? '2' : MODE === 'zahlen' ? '3' : '';
 let cur = 0, rec = {}, mr = null, stream = null, chunks = [], recording = false, msgText = '', built = null;
 
 // Zwischenspeicher im Browser, damit nichts verloren geht
-const dbp = new Promise((res, rej) => { const r = indexedDB.open('darts-rec' + (ZUSATZ ? '-zusatz' : ''), 1); r.onupgradeneeded = () => r.result.createObjectStore('c'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const dbp = new Promise((res, rej) => { const r = indexedDB.open('darts-rec' + (MODE ? '-' + MODE : ''), 1); r.onupgradeneeded = () => r.result.createObjectStore('c'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 const idb = async (mode, fn) => { const d = await dbp; return new Promise((res, rej) => { const tx = d.transaction('c', mode), rq = fn(tx.objectStore('c')); tx.oncomplete = () => res(rq && rq.result); tx.onerror = () => rej(tx.error); }); };
 async function restore() {
   try {
@@ -64,18 +70,18 @@ async function restore() {
 
 function render() {
   const it = items[cur], n = Object.keys(rec).length;
-  document.getElementById('app').innerHTML = `<h1>Stimme aufnehmen${ZUSATZ ? ' (Zusatz)' : ''}</h1>
-  <p class="mute">${ZUSATZ ? 'Nur die neuen Ansagen. Nimm sie mit demselben Mikrofon und im selben Raum auf wie das Hauptpaket. ' : ''}Sprich jeden Begriff einzeln ein. Stille am Anfang und Ende wird automatisch entfernt.</p>
+  document.getElementById('app').innerHTML = `<h1>Stimme aufnehmen${MODE === 'zusatz' ? ' (Zusatz)' : MODE === 'zahlen' ? ' (Zahlen)' : ''}</h1>
+  <p class="mute">${MODE === 'zusatz' ? 'Nur die neuen Ansagen. Nimm sie mit demselben Mikrofon und im selben Raum auf wie das Hauptpaket. ' : MODE === 'zahlen' ? 'Nur die Zahlen 2, 3, 4, 5 (neu) und alle Zahlen, die im Hauptpaket fehlen (0 und 21 bis 99). Gleiches Mikrofon und derselbe Raum wie beim Hauptpaket. Du kannst in Etappen aufnehmen, der Stand bleibt im Browser gespeichert. ' : ''}Sprich jeden Begriff einzeln ein. Stille am Anfang und Ende wird automatisch entfernt.</p>
   <div class="bar"><i style="width:${n / items.length * 100}%"></i></div>
   <div class="mute">Aufgenommen: ${n} von ${items.length}</div>
   <div class="card"><div class="mute">${cur + 1} von ${items.length}</div>
-  ${it.num ? `<div class="num big">${it.num}</div>` : ''}
+  ${it.num != null ? `<div class="num big">${it.num}</div>` : ''}
   <div class="say">Sag: <b>„${it.say}“</b></div>
   ${rec[it.k] ? '<div class="ok">✓ aufgenommen</div>' : '<div class="mute">noch nicht aufgenommen</div>'}
   <button class="rec" onclick="toggleRec()">${recording ? '■ Stopp' : '● Aufnehmen'}</button>
   <div class="row"><button onclick="play()" ${rec[it.k] ? '' : 'disabled'}>Anhören</button>
   <button onclick="go(-1)">‹ Zurück</button><button onclick="go(1)">Weiter ›</button></div></div>
-  <select aria-label="Springe zu" onchange="cur=+this.value;render()">${items.map((x, i) => `<option value="${i}" ${i === cur ? 'selected' : ''}>${rec[x.k] ? '✓ ' : ''}${x.num || ''} ${x.say}</option>`).join('')}</select>
+  <select aria-label="Springe zu" onchange="cur=+this.value;render()">${items.map((x, i) => `<option value="${i}" ${i === cur ? 'selected' : ''}>${rec[x.k] ? '✓ ' : ''}${x.num ?? ''} ${x.say}</option>`).join('')}</select>
   <p class="mute">${msgText}</p>
   <button class="main" onclick="build()">Sprachpaket erstellen</button>
   ${built ? `<div class="card"><p>Fertig. Lade beide Dateien herunter und lege sie in dein GitHub-Repository.</p>

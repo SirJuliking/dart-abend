@@ -728,7 +728,7 @@ function trainLeave() {
 function tdart(x) {
   const e = dartEv(x); if (!e) return;
   const c = tcalc(TS); if (c.done) return;
-  if (S.vib && navigator.vibrate) navigator.vibrate(12);
+  buzz();
   TS.ev.push(e); mult = 1;
   const c2 = tcalc(TS);
   if (TS.kind === 'fin' && c2.vis.length > c.vis.length) {
@@ -983,6 +983,7 @@ const CHANGELOG = [
     'Neue Statistik nach jedem Spiel auf 3 Seiten (Übersicht, Details, Checkout): Average, First 9, Checkout Rate, Effective Checkout, Punish Quote, Clutch Faktor, Spiellevel, Scoring Average, Ø 1./2./3. Dart, Trefferraten, Leg-Siegrate, Anwurf-Werte, Leg-Konvertierung, Bestes und Schlechtestes Leg, Leave-Qualität, Bust Rate, Reaktion nach Leg-Verlust, Aufnahmen-Zähler, Checkout-Heatmap und Wurfverteilung; der bessere Wert ist farbig',
     'Spiellevel (A+ bis D−) pro Modus aus den letzten 100 Legs des Spielers; ab 10 Legs, bis 100 Legs mit Kalibrierungsbalken',
     'Profil: neuer Tab „Statistik“ mit allen Werten über alle Spiele, Filter nach Modus und Zeitraum (letzte 10, 30, 100 Legs, dieses Jahr, gesamt) und der Formkurve je Modus',
+    'Ton: Klick beim Eintragen jedes Darts (einstellbar) und Ansage jeder Aufnahme nach dem dritten Dart (jede, nur ab 100 oder aus); Zahlen, die noch nicht aufgenommen sind, bleiben still, bis das neue Sprachpaket da ist',
     'Neues Match: optionaler Vorsprung (ein Spieler startet 100 Punkte tiefer, z. B. mit 401); Legs mit Vorsprung zählen als eigener Bereich'
   ], adm: [] },
   { d: '29.11.2026', web: [
@@ -1419,7 +1420,7 @@ async function save() {
 function dart(x) {
   if (TS) return tdart(x);
   if (watch) return;
-  if (S.vib && navigator.vibrate) navigator.vibrate(12);
+  buzz();
   const st = match.st, c = calc(st.cfg, st.ev);
   if (c.winner !== null) return;
   let e;
@@ -1459,9 +1460,9 @@ function copyPc() {
 // ---------- Einstellungen und Ansage ----------
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-const DEF = { on: true, vol: 100, a100: true, achk: true, awin: true, voice: 'auto', chk: true, wake: true, vib: false, cam: 'environment', clip: true, clipL: 15, abust: true };
+const DEF = { on: true, vol: 100, ascore: 'all', clk: true, achk: true, awin: true, voice: 'auto', chk: true, wake: true, vib: false, cam: 'environment', clip: true, clipL: 15, abust: true };
 let S = { ...DEF };
-try { S = { ...DEF, ...JSON.parse(lsGet('ds') || '{}') }; } catch (e) {}
+try { const sv = JSON.parse(lsGet('ds') || '{}'); S = { ...DEF, ...sv }; if (!sv.ascore) S.ascore = sv.a100 === false ? 'off' : 'all'; } catch (e) {}
 if (lsGet('dv') === '0' && !lsGet('ds')) S.on = false;
 const saveS = () => lsSet('ds', JSON.stringify(S));
 let heard = 0, view = 'home', showSet = false, ac = null, gain = null, pack = null, packTried = false, playing = [], wl = null;
@@ -1485,8 +1486,12 @@ function phrases(cfg, ev, h) {
       }
     } else if (v.bust) {
       if (S.abust && !(pack && S.voice === 'auto' && !pack.idx.bust)) say('Bust', ['bust']);
-    } else if (S.a100 && v.sum === 180) say('Einhundertachtzig!', ['n180']);
-    else if (S.a100 && v.sum >= 100) say(String(v.sum), ['n' + v.sum]);
+    } else if (S.ascore !== 'off' && (S.ascore === 'all' || v.sum >= 100)) {
+      // Jede Aufnahme nach dem dritten Dart. Fehlt die Zahl im eigenen Paket, bleibt es still (statt Gerätestimme dazwischen)
+      const key = 'n' + v.sum, fehlt = pack && S.voice === 'auto' && !pack.idx[key];
+      if (v.sum === 180) say('Einhundertachtzig!', ['n180']);
+      else if (!(fehlt && v.sum < 100)) say(v.sum === 0 ? 'Null' : String(v.sum), [key]);
+    }
   }
   if (S.achk && after.winner === null && !after.cur) {
     const q = after.P[after.turn], r = route(q.rem, 3, q.rule);
@@ -1509,14 +1514,28 @@ async function loadPack() {
     Object.values(idx).forEach(g => { g.b = buf; });
     pack = { idx, buf };
   } catch (e) { return; }
-  // Optionales Zusatz-Paket (neue Ansagen), ergänzt das Hauptpaket
+  // Optionale Zusatz-Pakete (sprache2 = neue Ansagen, sprache3 = fehlende Zahlen und neu aufgenommene), ergänzen oder überschreiben das Hauptpaket
+  for (const n of ['2', '3']) {
+    try {
+      const [j2, w2] = await Promise.all([fetch(`ton/sprache${n}.json`), fetch(`ton/sprache${n}.wav`)]);
+      if (!j2.ok || !w2.ok) continue;
+      const i2 = await j2.json(), b2 = await getAc().decodeAudioData(await w2.arrayBuffer());
+      Object.keys(i2).forEach(k => { i2[k].b = b2; pack.idx[k] = i2[k]; });
+    } catch (e) {}
+  }
+}
+// Kurzer Klick beim Eintragen eines Darts (selbst erzeugt, keine Datei nötig)
+function tick() {
+  if (!S.on || !S.clk) return;
   try {
-    const [j2, w2] = await Promise.all([fetch('ton/sprache2.json'), fetch('ton/sprache2.wav')]);
-    if (!j2.ok || !w2.ok) return;
-    const i2 = await j2.json(), b2 = await getAc().decodeAudioData(await w2.arrayBuffer());
-    Object.keys(i2).forEach(k => { i2[k].b = b2; pack.idx[k] = i2[k]; });
+    const a = getAc(); if (a.state !== 'running') a.resume();
+    const t = a.currentTime, o = a.createOscillator(), g = a.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(1500, t); o.frequency.exponentialRampToValueAtTime(500, t + 0.04);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35 * Math.max(0.2, S.vol / 100), t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+    o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + 0.08);
   } catch (e) {}
 }
+function buzz() { if (S.vib && navigator.vibrate) navigator.vibrate(12); tick(); }
 function stopAll() {
   playing.forEach(x => { try { x.stop(); } catch (e) {} }); playing = [];
   if (window.speechSynthesis) speechSynthesis.cancel();
@@ -1576,7 +1595,8 @@ function setPanel() {
   if (stab === 'ton') body = grp('Ton', cb('on', 'Ton und Ansage')
       + `<div class="srow"><span>Lautstärke</span><input type="range" min="0" max="100" value="${S.vol}" oninput="volSet(this.value)" aria-label="Lautstärke"></div>`
       + `<div class="srow"><span>Stimme</span><select onchange="setS('voice', this.value)">${op('voice', 'auto', 'Meine Aufnahmen')}${op('voice', 'device', 'Gerätestimme')}</select></div>`)
-    + grp('Das wird angesagt', cb('a100', 'Hohe Aufnahmen (100+ und 180)') + cb('achk', 'Checkout-Hinweis') + cb('awin', 'Leg-, Satz- und Matchgewinn (mit dem wievielten Dart)') + cb('abust', 'Bust'))
+    + grp('Klick', cb('clk', 'Klick beim Eintragen eines Darts'))
+    + grp('Das wird angesagt', `<div class="srow"><span>Aufnahme ansagen</span><select onchange="setS('ascore', this.value)">${op('ascore', 'all', 'Jede Aufnahme')}${op('ascore', 'high', 'Nur ab 100')}${op('ascore', 'off', 'Aus')}</select></div>` + cb('achk', 'Checkout-Hinweis') + cb('awin', 'Leg-, Satz- und Matchgewinn (mit dem wievielten Dart)') + cb('abust', 'Bust'))
     + grp('Testen', `<button class="ghost" style="width:100%;margin-top:10px" onclick="probe()">Probe-Ansage abspielen</button><p class="mute sm">${audioStatus()}</p>`);
   else if (stab === 'anz') body = grp('Anzeige', cb('chk', 'Checkout-Vorschlag auf dem Bildschirm') + cb('wake', 'Bildschirm anlassen'))
     + grp('Eingabe', cb('vib', 'Vibration beim Eintragen (nur Android)'));

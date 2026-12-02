@@ -54,8 +54,8 @@ Gebaut mit: reinem HTML, CSS und JavaScript in einer Datei (`index.html`), Supab
 | `config.js` | Supabase-URL und öffentlicher Schlüssel, optional TURN-Zugang für die Kamera |
 | `manifest.json` | App-Beschreibung für die Installation auf dem Homescreen |
 | `sw.js` | Minimaler Service Worker (macht installierbar, speichert nichts zwischen) |
-| `aufnehmen.html` | Seite zum Aufnehmen der eigenen Stimme (`/aufnehmen.html`, Zusatzpaket `/aufnehmen.html?zusatz`) |
-| `ton/` | `sprache.wav/json` (Hauptpaket), `sprache2.wav/json` (Zusatzpaket) |
+| `aufnehmen.html` | Seite zum Aufnehmen der eigenen Stimme (`/aufnehmen.html`, Zusatzpaket `?zusatz`, Zahlenpaket `?zahlen`) |
+| `ton/` | `sprache.wav/json` (Hauptpaket), `sprache2.wav/json` (Zusatzpaket), `sprache3.wav/json` (Zahlenpaket) |
 | `icons/` | App-Symbole |
 | `docs/` | Diese Dokumentation und die Update-Anleitungen |
 | `README.md` | Kurzbeschreibung |
@@ -115,7 +115,8 @@ Datei auf GitHub ändern oder hochladen und „Commit". Vercel veröffentlicht a
 
 ### Ansagen
 - Deutsche Sprachausgabe (Browserstimme) oder die eigene Stimme (Aufnahmen), Lautstärke einstellbar.
-- Ansagen: Punktzahl, Rest, Check-out-Hinweis, Bust, Leg gewonnen „mit dem 1., 2. oder 3. Dart", Match gewonnen.
+- **Klick** beim Eintragen jedes Darts (selbst erzeugter Ton, einstellbar unter Einstellungen → Ton).
+- Ansagen: Punktzahl jeder Aufnahme nach dem dritten Dart (einstellbar: jede, nur ab 100, aus), Rest, Check-out-Hinweis, Bust, Leg gewonnen „mit dem 1., 2. oder 3. Dart", Match gewonnen.
 
 ### Statistik
 Rechenregeln (Kurzfassung, Einzelheiten in der Spezifikation): Eine Bust-Aufnahme zählt 0 Punkte und nur die geworfenen Darts. Ein Checkout-Versuch ist jeder Dart bei einem Rest, der mit einem Dart checkbar ist (je nach Modus). Der Rest-Typ ist das einfachste Feld (Single vor Double vor Triple). Die Scoring-Phase endet über 170. Mehr als zwei Spieler werden als Tabelle mit allen Spielern dargestellt, Gegnerwerte (Punish Quote) beziehen sich dann auf alle anderen. Angenommen (nicht vorgegeben): 57/60-Trefferrate bezieht sich auf alle Aufnahmen, 301 und eigene Startzahlen zählen im selben Bereich wie 501, der Bereich „Vorsprung“ gilt für beide Spieler des Spiels, und „Bester Game-Average“ der Formkurve ist der beste Wert der letzten 100 Legs.
@@ -210,6 +211,8 @@ Zugang: Einstellungen → Mehr → Admin-Bereich, Passwort **6789**. Reiter:
 - Ohne Pakete spricht die Browser-Sprachausgabe (TTS).
 - **Hauptpaket:** `ton/sprache.wav` + `ton/sprache.json` (eine lange Aufnahme, die JSON enthält die Schnittstellen je Ansage).
 - **Zusatzpaket:** `ton/sprache2.wav/json` mit `dart1`, `dart2`, `dart3`, `bust`.
+- **Zahlenpaket:** `ton/sprache3.wav/json` mit den Zahlen 0 und 21 bis 99 (ohne 25) und den neu aufgenommenen 2, 3, 4, 5. Aufnehmen mit `/aufnehmen.html?zahlen` (83 Begriffe, in Etappen möglich). Die Pakete werden in der Reihenfolge 1, 2, 3 geladen, spätere überschreiben gleiche Schlüssel.
+- Fehlt die Zahl einer Aufnahme (unter 100) im eigenen Paket, bleibt die Ansage still, damit keine Gerätestimme dazwischenkommt.
 - Aufnehmen: `/aufnehmen.html` (Hauptpaket) oder `/aufnehmen.html?zusatz`. Die Seite erzeugt zwei Dateien zum Herunterladen; diese in `ton/` hochladen und die alten ersetzen.
 - Fehlt ein Baustein, fällt die App für diese Ansage auf TTS zurück. Ausnahme: Ist ein Paket aktiv und `bust` fehlt, bleibt „Bust" still, damit nicht mitten im Satz die Stimme wechselt.
 
