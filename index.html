@@ -983,6 +983,7 @@ const CHANGELOG = [
     'Neue Statistik nach jedem Spiel auf 3 Seiten (Übersicht, Details, Checkout): Average, First 9, Checkout Rate, Effective Checkout, Punish Quote, Clutch Faktor, Spiellevel, Scoring Average, Ø 1./2./3. Dart, Trefferraten, Leg-Siegrate, Anwurf-Werte, Leg-Konvertierung, Bestes und Schlechtestes Leg, Leave-Qualität, Bust Rate, Reaktion nach Leg-Verlust, Aufnahmen-Zähler, Checkout-Heatmap und Wurfverteilung; der bessere Wert ist farbig',
     'Spiellevel (A+ bis D−) pro Modus aus den letzten 100 Legs des Spielers; ab 10 Legs, bis 100 Legs mit Kalibrierungsbalken',
     'Profil: neuer Tab „Statistik“ mit allen Werten über alle Spiele, Filter nach Modus und Zeitraum (letzte 10, 30, 100 Legs, dieses Jahr, gesamt) und der Formkurve je Modus',
+    'Clips: Gespeicherte Videos waren oft nur wenige Sekunden lang (so lang wie der Abstand zwischen zwei Aufnahmen). Die Aufnahme läuft jetzt beim Speichern weiter, ein Clip ist wieder etwa 15 bis 30 Sekunden lang (einstellbar)',
     'Ton: Klick beim Eintragen jedes Darts (einstellbar) und Ansage jeder Aufnahme nach dem dritten Dart (jede, nur ab 100 oder aus); Zahlen, die noch nicht aufgenommen sind, bleiben still, bis das neue Sprachpaket da ist',
     'Neues Match: optionaler Vorsprung (ein Spieler startet 100 Punkte tiefer, z. B. mit 401); Legs mit Vorsprung zählen als eigener Bereich'
   ], adm: [] },
@@ -1910,22 +1911,23 @@ function clipStart() {
   CL.tm = setInterval(clipTick, 2000);
 }
 function clipStop() { clearInterval(CL.tm); CL.tm = null; clipOff(); clips.visit = clips.win = null; clipSeq++; }
+// Clip zum Speichern: bis jetzt aufgelaufene Daten der ältesten laufenden Aufnahme. Die Aufnahme läuft dabei weiter
+// (früher wurde sie gestoppt und neu gestartet, dann waren spätere Clips nur so lang wie der Abstand zwischen zwei Aufnahmen).
 function clipSnap(id) {
   return new Promise(res => {
     const now = Date.now(), e = CL.rec[id];
     let k = -1;
     if (e) for (let i = 0; i < 2; i++) if (e.r[i] && now - e.r[i].t0 > 3000 && (k < 0 || e.r[i].t0 < e.r[k].t0)) k = i;
     if (k < 0) return res(null);
-    const r = e.r[k]; e.r[k] = null;
+    const r = e.r[k];
     let done = false;
     const fin = () => {
       if (done) return; done = true;
-      const type = r.mr.mimeType || CL.type || 'video/webm';
-      res(r.ch.length ? { blob: new Blob(r.ch, { type }), type, ext: type.includes('mp4') ? 'mp4' : 'webm', secs: Math.round((now - r.t0) / 1000) } : null);
+      const type = r.mr.mimeType || CL.type || 'video/webm', ch = r.ch.slice();
+      res(ch.length ? { blob: new Blob(ch, { type }), type, ext: type.includes('mp4') ? 'mp4' : 'webm', secs: Math.round((now - r.t0) / 1000) } : null);
     };
-    r.mr.onstop = fin; setTimeout(fin, 3000);
-    try { r.mr.stop(); } catch (er) { fin(); }
-    clipStartRec(e, k);
+    try { r.mr.addEventListener('dataavailable', fin, { once: true }); r.mr.requestData(); } catch (er) { return fin(); }  // holt den letzten Teil
+    setTimeout(fin, 1500);
   });
 }
 async function clipWatch() {
