@@ -295,3 +295,7 @@ Es gibt keine automatischen Tests im Repository. Bisher wurden Skripte mit Node 
 - Das Trainingsgerät speichert die Einheit (`TR-…` in `matches`, `state.tr`) nach jedem Dart. „Zweites Gerät als Kamera verbinden“ speichert sie sofort und zeigt den Code.
 - Beitreten mit dem Code (`joinTrain`) lädt die Einheit, hört per Realtime (`postgres_changes`, Kanal `tr<id>`) auf Änderungen und zeigt sie im Zuschauermodus (`TS.watch`, ohne Eingabe). Kamera und Clips laufen auf diesem Gerät (`clipStart`, Anzeige aus `TS`). Es gibt keine Kameraverbindung zwischen den Geräten.
 - Beide Geräte treten dem Kamerakanal `cam<TR-id>` bei (`camJoin`), wie im Match. Das Gerät ohne Kamera sieht das Bild des anderen als Kachel und nimmt davon selbst Clips auf (`clipSources` nimmt auch fremde Kacheln).
+
+## Absturz-Schutz
+- Trainingseinheiten werden nach jedem Dart gespeichert. `trainCand()` findet die letzte nicht beendete Einheit (12 h) und `trainResume()` setzt sie fort; die Statistik zählt dabei nur vollständige Legs, ein angefangenes Leg wird beim Fortsetzen weitergespielt.
+- Die eingebrannte Clip-Aufnahme nutzt höchstens 960 px Breite, 20 Bilder/s und 0,8 bis 1,2 MBit/s, um Speicher und Encoder zu schonen.

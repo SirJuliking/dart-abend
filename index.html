@@ -785,7 +785,7 @@ async function openTrain() {
   pk = n.toLowerCase(); pfrom = 'tsetup'; ptab = 't'; nav('player');
 }
 async function loadTrain() {
-  const { data } = await db.from('matches').select('id,created_at,state').like('id', 'TR-%').order('created_at').limit(1000);
+  const { data } = await db.from('matches').select('id,created_at,updated_at,state').like('id', 'TR-%').order('created_at').limit(1000);
   TRN = data || [];
 }
 const trainAll = k => TRN.filter(r => r.state.tr && !r.state.del && r.state.tr.ev.length && r.state.tr.name.trim().toLowerCase() === k);
@@ -804,7 +804,21 @@ async function trainReset() {
   toast('Trainingsdaten ausgeblendet'); render();
 }
 
+// Unterbrochene Einheit (z. B. nach einem Absturz des Tabs): zuletzt gespeicherte, nicht beendete Einheit der letzten 12 Stunden
+let trAt = 0;
+function trainCand() {
+  const t = r => new Date(r.updated_at || r.created_at).getTime();
+  return TRN.filter(r => { const s = r.state.tr; return s && !r.state.del && !s.x && !s.done && s.ev && s.ev.length && Date.now() - t(r) < 12 * 3600e3 && !tcalc(s).done; }).sort((a, b) => t(b) - t(a))[0] || null;
+}
+function trainResume(id) {
+  const r = TRN.find(x => x.id === id); if (!r) return;
+  TS = JSON.parse(JSON.stringify(r.state.tr)); delete TS.watch; TS.saved = 1; TS.done = false;
+  mult = 1; tshare = false; wake(); clipStart(); render(); scrollTo(0, 0);
+}
 function tsetup() {
+  if (Date.now() - trAt > 20000) { trAt = Date.now(); loadTrain().then(() => { trAt = Date.now(); if (view === 'tsetup' && !TS && !match) render(); }); }
+  const cand = trainCand(), mins = cand ? Math.max(1, Math.round((Date.now() - new Date(cand.updated_at || cand.created_at)) / 60000)) : 0;
+  const resume = cand ? `<div class="card win"><div class="mute sm">Unterbrochene Einheit</div><p><b>${TK[cand.state.tr.kind]}</b>, ${esc(cand.state.tr.name)}, ${cand.state.tr.ev.length} Darts, zuletzt vor ${mins} Min.</p><button class="main" onclick="trainResume('${cand.id}')">Fortsetzen</button></div>` : '';
   const opt = (arr, cur, f) => arr.map(n => `<option value="${n}" ${cur === n ? 'selected' : ''}>${f(n)}</option>`).join('');
   const seg = (cur, list, fn) => `<div class="seg">${list.map(([v, l]) => `<button class="${cur === v ? 'on' : ''}" onclick="${fn}">${l}</button>`.replace('$V', typeof v === 'string' ? "'" + v + "'" : v)).join('')}</div>`;
   const cnt = opt([10, 20, 30, 0], tn, n => n ? n + ' Aufnahmen' : 'Offen (selbst beenden)');
@@ -824,7 +838,7 @@ function tsetup() {
     <div class="seg"><button class="${tstart === 301 ? 'on' : ''}" onclick="tstart=301;render()">301</button><button class="${tstart === 501 ? 'on' : ''}" onclick="tstart=501;render()">501</button>${custIn(tstart, 'tstart')}</div>
     <select class="in" onchange="tlegs=+this.value">${opt([1, 3, 5, 10], tlegs, n => n + (n > 1 ? ' Legs' : ' Leg'))}</select>`;
   return `<div class="wrap"><div class="top"><button class="ghost" onclick="nav('home')">‹ Start</button><button class="ghost" onclick="toggleSet()" aria-label="Einstellungen">⚙</button></div><h1>Training</h1>
-  <p class="mute">Nur für dich allein. Die Ergebnisse stehen im Spielerprofil unter „Training“, nicht im Ranking.</p>
+  ${resume}<p class="mute">Nur für dich allein. Die Ergebnisse stehen im Spielerprofil unter „Training“, nicht im Ranking.</p>
   <div class="card"><input class="in" placeholder="Dein Name" value="${esc(tname)}" onchange="tname=this.value" oninput="tname=this.value">${chipsT}
   <select class="in" aria-label="Check-out-Regel" onchange="trule=this.value">${[['double', 'Double Out'], ['master', 'Master Out'], ['single', 'Straight Out']].map(([v, l]) => `<option value="${v}" ${trule === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
   <div class="seg"><button class="${tkind === 'fin' ? 'on' : ''}" onclick="tkind='fin';tn=10;render()">Finishing</button><button class="${tkind === 'sc' ? 'on' : ''}" onclick="tkind='sc';tn=10;render()">Scoring</button><button class="${tkind === 'leg' ? 'on' : ''}" onclick="tkind='leg';render()">Legs</button></div>
@@ -1017,6 +1031,8 @@ async function admRpcTest() {
 let clTab = 'web';
 const CHANGELOG = [
   { d: '03.12.2026', web: [
+    'Training: Nach einem Absturz oder Neuladen gibt es im Training oben „Unterbrochene Einheit › Fortsetzen“ (letzte 12 Stunden), die gespielten Darts bleiben erhalten',
+    'Clip-Aufnahme schont das Gerät: Bild höchstens 960 Pixel breit, 20 Bilder pro Sekunde, geringere Datenrate (gegen Tab-Abstürze auf schwächeren Geräten)',
     'Training mit zweitem Gerät: beide Geräte sind wie im Match über die Kameraverbindung gekoppelt, das Tablet sieht das Kamerabild vom Handy und hat ebenfalls Clip-Buttons (Clips mit Scoreboard werden auf beiden Geräten aufgenommen)',
     'Training mit zweitem Gerät als Kamera: im Training „Zweites Gerät als Kamera verbinden“ zeigt einen Code (TR-…); am Handy unter Beitreten eingeben, dann filmt das Handy, zeigt den Stand live und macht die Clips mit Scoreboard; die Punkte trägt weiter das erste Gerät ein',
     'Clips auch im Training (Kamera-Knopf im Training): Clip nach jeder Aufnahme, Gewinn-Clip am Ende; Legs mit Scoreboard (Name, Legs, Rest), Finishing/Scoring/Zielfeld mit eigener Anzeige (Rest und Quote, Average, Treffer)',
@@ -2026,7 +2042,7 @@ function ovGet(id, src) {
   ovDrop(id);
   try {
     const vt0 = src.getVideoTracks()[0], st = vt0 ? vt0.getSettings() : {};
-    let w = st.width || 1280, h = st.height || 720; if (w > 1280) { h = h * 1280 / w; w = 1280; }
+    let w = st.width || 960, h = st.height || 540; if (w > 960) { h = h * 960 / w; w = 960; }   // höchstens 960 Breite und 20 Bilder pro Sekunde: schont schwächere Geräte
     const cv = document.createElement('canvas'); cv.width = Math.round(w / 2) * 2; cv.height = Math.round(h / 2) * 2;
     const ctx = cv.getContext('2d'), vid = document.createElement('video');
     vid.muted = true; vid.playsInline = true; vid.srcObject = src; vid.play().catch(() => {});
@@ -2038,8 +2054,8 @@ function ovGet(id, src) {
       }
       ovBox(ctx, cv.width, cv.height);
     };
-    const out = cv.captureStream(25); src.getAudioTracks().forEach(t => out.addTrack(t));
-    o = OV[id] = { src, vid, cv, out, tm: setInterval(draw, 40) }; draw();
+    const out = cv.captureStream(20); src.getAudioTracks().forEach(t => out.addTrack(t));
+    o = OV[id] = { src, vid, cv, out, tm: setInterval(draw, 50) }; draw();
     return out;
   } catch (er) { return src; }
 }
@@ -2048,7 +2064,7 @@ function ovDrop(id) {
 }
 function clipStartRec(e, i) {
   try {
-    const o = { videoBitsPerSecond: Object.keys(CL.rec).length > 1 ? 1000000 : 1500000, videoKeyFrameIntervalDuration: 1000 }; if (CL.type) o.mimeType = CL.type;   // alle 1 s ein Schlüsselbild: sonst fehlt am Ende bis zu 4 s (offenes Stück wird nicht ausgegeben)
+    const o = { videoBitsPerSecond: Object.keys(CL.rec).length > 1 ? 800000 : 1200000, videoKeyFrameIntervalDuration: 1000 }; if (CL.type) o.mimeType = CL.type;   // alle 1 s ein Schlüsselbild: sonst fehlt am Ende bis zu 4 s (offenes Stück wird nicht ausgegeben)
     const mr = new MediaRecorder(ovGet(e.id, e.src), o), r = { mr, t0: Date.now(), ch: [] };
     mr.ondataavailable = ev => { if (ev.data && ev.data.size) r.ch.push(ev.data); };
     mr.start(1000);
