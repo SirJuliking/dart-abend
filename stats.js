@@ -199,14 +199,15 @@
 
   // ---------- Seiten ----------
   // ctx: { single: Gesamtstatistik?, sets: [..], lv: [Level je Spieler], dist: [Verteilung je Spieler] }
+  function clutchV(T) {
+    const a = T.cl, b = T.ot, parts = []; let n = null;
+    if (a.d && b.d) { const d = a.p / a.d * 3 - b.p / b.d * 3; parts.push(sgn(d, 2) + ' Avg'); n = d; }
+    if (a.a && b.a) { const d = (a.h / a.a - b.h / b.a) * 100; parts.push(sgn(d, 2) + ' % Checkout'); if (n === null) n = d; }
+    return parts.length ? V(parts[0], parts[1], n) : null;
+  }
   function page1(Ts, ctx) {
     const R = [], one = Ts.length === 1;
-    const clutch = T => {
-      const a = T.cl, b = T.ot, parts = []; let n = null;
-      if (a.d && b.d) { const d = a.p / a.d * 3 - b.p / b.d * 3; parts.push(sgn(d, 2) + ' Avg'); n = d; }
-      if (a.a && b.a) { const d = (a.h / a.a - b.h / b.a) * 100; parts.push(sgn(d, 2) + ' % Checkout'); if (n === null) n = d; }
-      return parts.length ? V(parts[0], parts[1], n) : null;
-    };
+    const clutch = clutchV;
     if (ctx.single) {
       R.push(row('Spiele', Ts.map(T => intv(T.games)), 0), row('Siege', Ts.map(T => T.games ? V(String(T.gwins), pctv(T.gwins, T.games).t, T.gwins) : null), 0));
       R.push(row('Legs gewonnen', Ts.map(T => V(String(T.won), 'von ' + T.legs, T.won)), 0));
@@ -352,12 +353,22 @@
       return { all: tally(all), m: tally(all.filter(x => x.region === reg)), f: form(H, p.key, reg), n: all.length };
     });
     if (!D.some(d => d.n)) return '<p class="mute">Noch keine Spielhistorie, das erste Spiel legt den Grundstein.</p>';
-    const dbl = T => Object.entries(T.byT.D).filter(([, o]) => o[1] >= 3).map(([f, o]) => [+f, o[0] / o[1]]).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 2);
+    // Beste Felder je nach Modus: Double Out nur Doppel, Master Out Doppel und Triple, Straight Out Single, Doppel und Triple
+    const lab = (t, f) => t === 'S' ? 'S' + f : fname(t, f);
+    const best = (T, rule) => {
+      const out = [];
+      typesOf(new Set([rule])).forEach(t => Object.entries(T.byT[t]).forEach(([f, o]) => { if (o[1] >= 3) out.push([t, +f, o[0] / o[1], o[1]]); }));
+      return out.sort((a, b) => b[2] - a[2] || b[3] - a[3] || a[1] - b[1]).slice(0, 2);
+    };
+    const all = new Set(ps.map(p => p.rule)), ts = typesOf(all).join('');
+    const bl = ts === 'D' ? 'Beste Doppel' : ts === 'DT' ? 'Beste Doppel/Triple' : 'Beste Felder';
+    const ml = [...new Set(ps.map(p => REGS[regionOf(cfg, p.rule)]))].join(' / ');
     const R = [names(ps.map(p => p.name))];
-    R.push(row('Average', D.map(d => d.f ? V(f1(d.f.form), d.f.legs + ' Legs', d.f.form) : null), 1, 'Form, letzte 100 Legs'));
+    R.push(row('Average', D.map(d => d.f ? V(f1(d.f.form), d.f.legs + ' Legs', d.f.form) : null), 1, ml + ', letzte 100 Legs'));
     R.push(row('Siegrate', D.map(d => pctv(d.all.gwins, d.all.games)), 1, 'alle Spiele'));
-    R.push(row('Checkout Rate', D.map(d => pctv(d.m.hit, d.m.att)), 1, 'in diesem Modus'));
-    R.push(row('Beste Doppel', D.map(d => { const b = dbl(d.m).map(x => fname('D', x[0]) + ' ' + Math.round(x[1] * 100) + ' %'); return b.length ? V(b[0], b[1] || null, null) : null; }), 0, 'ab 3 Versuchen'));
+    R.push(row('Checkout Rate', D.map(d => pctv(d.m.hit, d.m.att)), 1, ml));
+    R.push(row(bl, D.map((d, i) => { const b = best(d.m, ps[i].rule).map(x => lab(x[0], x[1]) + ' ' + Math.round(x[2] * 100) + ' %'); return b.length ? V(b[0], b[1] || null, null) : null; }), 0, ml + ', ab 3 Versuchen'));
+    R.push(row('Clutch Faktor', D.map(d => clutchV(d.m)), 1, ml));
     R.push(row('180er', D.map(d => d.n ? intv(d.all.cnt[11]) : null), 1));
     if (ps.length === 2) {
       const w = [0, 0];
