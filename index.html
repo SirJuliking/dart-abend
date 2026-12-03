@@ -999,6 +999,7 @@ async function admRpcTest() {
 let clTab = 'web';
 const CHANGELOG = [
   { d: '03.12.2026', web: [
+    'Gespeicherte Clips und Gewinnwürfe zeigen jetzt den Spielstand unten links im Video (Format, Namen, Legs/Sets, Restpunkte, wer wirft); der Stand ändert sich im Clip live mit; abschaltbar unter Kamera › Clips › „Spielstand ins Video einblenden“',
     'Training „Legs“: eigene Statistik wie bei den Spielen (ohne Gegner-Werte): gespielte Legs, Average, First 9, Checkout Rate, Effective Checkout, Höchste Aufnahme/Checkout, Spiellevel, Scoring Average, 1./2./3. Dart, 19/20-, 57/60-, Triple-, Bounce-Out-Rate, bestes/schlechtestes/Median-Leg, Bust Rate, Aufnahmen-Zähler, Checkout einzeln, Heatmap, Wurfverteilung; getrennt nach Double/Master/Straight Out, mit Filter nach Legs',
     'Neu in der Spiel- und Gesamtstatistik: Median Leg (mittleres Leg-Average, weniger anfällig für Ausreißer) unter „Schlechtestes Leg“',
     'Begrüßung mit Namen vor dem Match („Julius gegen Max, Game on“) aus eigenen Aufnahmen (Paket sprache4, aufnehmen.html?namen); unaufgenommene Namen werden als „Spieler eins/zwei“ gesprochen; aufgenommene Namen ersetzen das auch bei „Leg für …“ und beim Checkout-Hinweis; abschaltbar unter Ton',
@@ -1492,7 +1493,7 @@ function copyPc() {
 // ---------- Einstellungen und Ansage ----------
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-const DEF = { on: true, vol: 100, ascore: 'all', clk: true, greet: true, achk: true, awin: true, voice: 'auto', chk: true, intro: true, wake: true, vib: false, cam: 'environment', clip: true, clipL: 15, abust: true };
+const DEF = { on: true, vol: 100, ascore: 'all', clk: true, greet: true, achk: true, awin: true, voice: 'auto', chk: true, intro: true, wake: true, vib: false, cam: 'environment', clip: true, clipOv: true, clipL: 15, abust: true };
 let S = { ...DEF };
 try { const sv = JSON.parse(lsGet('ds') || '{}'); S = { ...DEF, ...sv }; if (!sv.ascore) S.ascore = sv.a100 === false ? 'off' : 'all'; } catch (e) {}
 if (lsGet('dv') === '0' && !lsGet('ds')) S.on = false;
@@ -1625,7 +1626,7 @@ function toggleVoice() {
   toast(S.on ? (pack && S.voice === 'auto' ? 'Ton an (deine Aufnahmen)' : 'Ton an (Gerätestimme)') : 'Ton aus');
   render();
 }
-function setS(k, v) { S[k] = v; saveS(); if (k === 'wake') (v ? wake() : unwake()); if (k === 'on' && !v) stopAll(); if ((k === 'clip' || k === 'clipL') && match) { clipOff(); clipStart(); } render(); }
+function setS(k, v) { S[k] = v; saveS(); if (k === 'wake') (v ? wake() : unwake()); if (k === 'on' && !v) stopAll(); if ((k === 'clip' || k === 'clipL' || k === 'clipOv') && match) { clipOff(); clipStart(); } render(); }
 function volSet(v) { S.vol = +v; saveS(); }
 function toggleSet() { showSet = !showSet; render(); }
 function probe() { unlock(); speak([{ t: 'Einhundertachtzig!', k: ['n180'] }]); }
@@ -1654,7 +1655,7 @@ function setPanel() {
   else if (stab === 'anz') body = grp('Anzeige', cb('chk', 'Checkout-Vorschlag auf dem Bildschirm') + cb('intro', 'Spielvorstellung vor dem ersten Dart') + cb('wake', 'Bildschirm anlassen'))
     + grp('Eingabe', cb('vib', 'Vibration beim Eintragen (nur Android)'));
   else if (stab === 'cam') body = grp('Kamera', `<div class="srow"><span>Kamera</span><select onchange="setS('cam', this.value)">${op('cam', 'environment', 'Rückkamera')}${op('cam', 'user', 'Frontkamera')}</select></div>`)
-    + grp('Clips', cb('clip', 'Clip-Aufnahme (Highlights speichern)')
+    + grp('Clips', cb('clip', 'Clip-Aufnahme (Highlights speichern)') + cb('clipOv', 'Spielstand ins Video einblenden')
       + `<div class="srow"><span>Clip-Länge (ca.)</span><select onchange="setS('clipL', +this.value)">${op('clipL', 10, '10 bis 20 Sekunden')}${op('clipL', 15, '15 bis 30 Sekunden')}${op('clipL', 20, '20 bis 40 Sekunden')}</select></div>`
       + `<p class="mute sm">Nimmt die gezeigte Kamera im Hintergrund auf. Auf schwächeren Geräten bitte ausschalten.</p>`);
   else body = grp('App', `<div class="srow"><span>App aufs Handy legen</span><button class="ghost" onclick="installApp()">Installieren</button></div>`
@@ -1929,10 +1930,71 @@ function clipPick(pi) {
   const big = document.querySelector('#camBox .tile.big:not([hidden])'), bid = big && big.id.slice(2);
   return bid && src[bid] ? bid : ids[0] || null;
 }
+// ---------- Spielstand ins Video einbrennen ----------
+// Das Kamerabild wird auf eine Leinwand gezeichnet, der Spielstand darüber, und die Leinwand wird aufgenommen (wie beim digitalen Zoom).
+// Der Stand wird bei jedem Bild neu gelesen, ändert er sich während des Clips, ändert sich auch die Anzeige im Video.
+const OV = {}; let ovKey = '', ovC = null;
+function ovState() {
+  if (!match) return null;
+  const k = match.id + '|' + match.st.ev.length;
+  if (ovKey !== k) { ovKey = k; ovC = calc(match.st.cfg, match.st.ev); }
+  return ovC;
+}
+function ovBox(ctx, W, H) {
+  const c = ovState(); if (!c || !match) return;
+  const cfg = match.st.cfg, k = H / 720, n = c.P.length, rh = 34 * k, hh = 24 * k, pad = 12 * k, w = Math.min(W - 24 * k, 430 * k), bh = hh + n * rh + pad * 1.5;
+  const x = 14 * k, y = H - 14 * k - bh, F = 'sans-serif';
+  ctx.save();
+  ctx.fillStyle = 'rgba(14,18,24,.86)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, bh, 10 * k) : ctx.rect(x, y, w, bh); ctx.fill();
+  ctx.fillStyle = '#9aa4b2'; ctx.font = `${15 * k}px ${F}`; ctx.textBaseline = 'middle';
+  const rules = [...new Set(c.P.map(p => Stats.REGS[p.rule]))].join(' / ');
+  const fmt = cfg.sets > 1 ? `Best of ${2 * cfg.sets - 1} Sets` : `First to ${cfg.legs} ${cfg.legs > 1 ? 'Legs' : 'Leg'}`;
+  ctx.fillText(`${fmt} · ${cfg.start} · ${rules}`.toUpperCase(), x + pad, y + pad + hh / 2 - 4 * k);
+  c.P.forEach((p, i) => {
+    const cy = y + pad + hh + i * rh + rh / 2 - 4 * k, wRem = 70 * k, bx = x + w - pad - wRem - 8 * k;
+    if (c.winner === null && c.turn === i) { ctx.fillStyle = '#f5b301'; ctx.beginPath(); ctx.arc(x + pad + 6 * k, cy, 6 * k, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#fff'; ctx.font = `bold ${22 * k}px ${F}`; ctx.textAlign = 'left';
+    let nm = p.name.trim(); const mx = w - pad * 2 - 20 * k - wRem - 8 * k - (cfg.sets > 1 ? 2 : 1) * 34 * k;
+    while (nm.length > 1 && ctx.measureText(nm).width > mx) nm = nm.slice(0, -1);
+    ctx.fillText(nm, x + pad + 20 * k, cy);
+    const tag = (v, bxx, col) => { ctx.fillStyle = col; ctx.fillRect(bxx, cy - 13 * k, 28 * k, 26 * k); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = `bold ${19 * k}px ${F}`; ctx.fillText(String(v), bxx + 14 * k, cy); };
+    let tx = bx - 34 * k; tag(p.legs, tx, '#c0392b');
+    if (cfg.sets > 1) tag(p.sets, tx - 34 * k, '#2f6fdd');
+    ctx.textAlign = 'right'; ctx.font = `bold ${24 * k}px ${F}`; ctx.fillStyle = '#fff'; ctx.fillText(String(p.rem), x + w - pad, cy);
+  });
+  ctx.restore();
+}
+function ovGet(id, src) {
+  if (!S.clipOv || !window.HTMLCanvasElement || !HTMLCanvasElement.prototype.captureStream) return src;
+  let o = OV[id];
+  if (o && o.src === src) return o.out;
+  ovDrop(id);
+  try {
+    const vt0 = src.getVideoTracks()[0], st = vt0 ? vt0.getSettings() : {};
+    let w = st.width || 1280, h = st.height || 720; if (w > 1280) { h = h * 1280 / w; w = 1280; }
+    const cv = document.createElement('canvas'); cv.width = Math.round(w / 2) * 2; cv.height = Math.round(h / 2) * 2;
+    const ctx = cv.getContext('2d'), vid = document.createElement('video');
+    vid.muted = true; vid.playsInline = true; vid.srcObject = src; vid.play().catch(() => {});
+    const draw = () => {
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
+      if (vid.videoWidth) {
+        const s = Math.min(cv.width / vid.videoWidth, cv.height / vid.videoHeight), dw = vid.videoWidth * s, dh = vid.videoHeight * s;
+        ctx.drawImage(vid, (cv.width - dw) / 2, (cv.height - dh) / 2, dw, dh);
+      }
+      ovBox(ctx, cv.width, cv.height);
+    };
+    const out = cv.captureStream(25); src.getAudioTracks().forEach(t => out.addTrack(t));
+    o = OV[id] = { src, vid, cv, out, tm: setInterval(draw, 40) }; draw();
+    return out;
+  } catch (er) { return src; }
+}
+function ovDrop(id) {
+  const o = OV[id]; if (!o) return; clearInterval(o.tm); o.vid.srcObject = null; delete OV[id];
+}
 function clipStartRec(e, i) {
   try {
     const o = { videoBitsPerSecond: Object.keys(CL.rec).length > 1 ? 1000000 : 1500000 }; if (CL.type) o.mimeType = CL.type;
-    const mr = new MediaRecorder(e.src, o), r = { mr, t0: Date.now(), ch: [] };
+    const mr = new MediaRecorder(ovGet(e.id, e.src), o), r = { mr, t0: Date.now(), ch: [] };
     mr.ondataavailable = ev => { if (ev.data && ev.data.size) r.ch.push(ev.data); };
     mr.start(1000);
     e.r[i] = r;
@@ -1942,14 +2004,14 @@ function clipDropOne(e, i) {
   const r = e.r[i]; e.r[i] = null;
   if (r) { r.mr.ondataavailable = null; try { if (r.mr.state !== 'inactive') r.mr.stop(); } catch (er) {} }
 }
-function clipDrop(id) { const e = CL.rec[id]; if (e) { clipDropOne(e, 0); clipDropOne(e, 1); } delete CL.rec[id]; }
+function clipDrop(id) { const e = CL.rec[id]; if (e) { clipDropOne(e, 0); clipDropOne(e, 1); } delete CL.rec[id]; ovDrop(id); }
 function clipOff() { Object.keys(CL.rec).forEach(clipDrop); }
 function clipTick() {
   if (!match || !S.clip || !clipFmt()) return clipOff();
   const srcs = clipSources(), L = S.clipL * 1000, now = Date.now();
   Object.keys(CL.rec).forEach(id => { if (srcs[id] !== CL.rec[id].src) clipDrop(id); });
   Object.entries(srcs).forEach(([id, src]) => {
-    const e = CL.rec[id] ??= { src, r: [null, null] };
+    const e = CL.rec[id] ??= { src, id, r: [null, null] };
     for (let i = 0; i < 2; i++) if (e.r[i] && now - e.r[i].t0 >= 2 * L) { clipDropOne(e, i); clipStartRec(e, i); }
     if (!e.r[0] && !e.r[1]) clipStartRec(e, 0);
     else if (!(e.r[0] && e.r[1])) { const a = e.r[0] || e.r[1]; if (now - a.t0 >= L) clipStartRec(e, e.r[0] ? 1 : 0); }

@@ -274,3 +274,7 @@ Es gibt keine automatischen Tests im Repository. Bisher wurden Skripte mit Node 
 - Getrennt nach Modus (Double/Master/Straight Out) und filterbar nach den letzten 10/30/100 Legs. Spiellevel und Form nutzen die Historie der Trainingseinheiten (je Modus, letzte 100 Legs).
 - Weggelassen, weil sie einen Gegner brauchen: Punish Quote, Clutch Faktor, Leg-Siegrate, Legs mit/gegen Anwurf, Leg-Konvertierung.
 - Neu überall: **Median Leg** (Median der Leg-Averages).
+
+## Spielstand im Clip
+- Bei eingeschalteter Option (`clipOv`, Standard an) werden die Clips nicht direkt vom Kamera-Stream, sondern von einer Leinwand aufgenommen: Kamerabild plus Spielstand-Anzeige (`ovGet`, `ovBox`). Gezeichnet wird mit ca. 25 Bildern pro Sekunde, der Stand wird bei jedem Bild aus `match.st` gelesen.
+- Maximale Breite 1280 px. Kostet etwas Leistung und Akku; läuft der Browser im Hintergrund, kann das Zeichnen gedrosselt werden (ruckeliger Clip). Ohne Leinwand-Unterstützung wird wie vorher direkt aufgenommen.
