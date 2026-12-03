@@ -344,7 +344,35 @@
       <div class="mute sm" style="margin-top:8px">${f.legs} Legs${f.legs < 100 ? ` · Kalibrierung ${f.legs}/100` : ''}</div>${f.legs < 100 ? `<i class="cal"><b style="width:${f.legs}%"></b></i>` : ''}</div>`).join('')}</div>`;
   }
 
-  const api = { inSet, restType, isHcp, prep, legsOf, recsOf, tally, hist, level, form, summary, windowOf, gameData, gameHtml, totalData, totalHtml, cardsHtml, filterRecs, playerRecs, header, TITLES, REGS, GR, THR };
+  // ---------- Spielvorstellung vor dem ersten Dart ----------
+  function intro(rows, H, cfg, c) {
+    const ps = c.P.map(p => ({ name: p.name.trim(), key: p.name.trim().toLowerCase(), rule: p.rule }));
+    const D = ps.map(p => {
+      const all = playerRecs(rows, p.key), reg = regionOf(cfg, p.rule);
+      return { all: tally(all), m: tally(all.filter(x => x.region === reg)), f: form(H, p.key, reg), n: all.length };
+    });
+    if (!D.some(d => d.n)) return '<p class="mute">Noch keine Spielhistorie, das erste Spiel legt den Grundstein.</p>';
+    const dbl = T => Object.entries(T.byT.D).filter(([, o]) => o[1] >= 3).map(([f, o]) => [+f, o[0] / o[1]]).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 2);
+    const R = [names(ps.map(p => p.name))];
+    R.push(row('Average', D.map(d => d.f ? V(f1(d.f.form), d.f.legs + ' Legs', d.f.form) : null), 1, 'Form, letzte 100 Legs'));
+    R.push(row('Siegrate', D.map(d => pctv(d.all.gwins, d.all.games)), 1, 'alle Spiele'));
+    R.push(row('Checkout Rate', D.map(d => pctv(d.m.hit, d.m.att)), 1, 'in diesem Modus'));
+    R.push(row('Beste Doppel', D.map(d => { const b = dbl(d.m).map(x => fname('D', x[0]) + ' ' + Math.round(x[1] * 100) + ' %'); return b.length ? V(b[0], b[1] || null, null) : null; }), 0, 'ab 3 Versuchen'));
+    R.push(row('180er', D.map(d => d.n ? intv(d.all.cnt[11]) : null), 1));
+    if (ps.length === 2) {
+      const w = [0, 0];
+      rows.forEach(r => {
+        const cc = r.c ??= root.calc(r.state.cfg, r.state.ev); if (cc.winner === null || cc.winner < 0) return;
+        const ks = cc.P.map(p => p.name.trim().toLowerCase()), a = ks.indexOf(ps[0].key), b = ks.indexOf(ps[1].key);
+        if (a < 0 || b < 0 || a === b) return;
+        if (cc.winner === a) w[0]++; else if (cc.winner === b) w[1]++;
+      });
+      if (w[0] + w[1]) R.push(row('Direkter Vergleich', w.map(x => V(String(x), x === 1 ? 'Sieg' : 'Siege', x)), 1));
+    }
+    return R.join('');
+  }
+
+  const api = { intro, inSet, restType, isHcp, prep, legsOf, recsOf, tally, hist, level, form, summary, windowOf, gameData, gameHtml, totalData, totalHtml, cardsHtml, filterRecs, playerRecs, header, TITLES, REGS, GR, THR };
   root.Stats = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -283,6 +283,13 @@ function pad() {
   <div class="nums r4"><button onclick="dart(25)">25</button><button onclick="dart('B')">Bull</button><button onclick="dart(0)">Daneben</button><button onclick="undo()" aria-label="Letzten Dart zurücknehmen">↶</button></div>`;
 }
 
+// Spielvorstellung: Stats der Spieler, solange noch kein Dart eingetragen ist (Berechnung in stats.js)
+let introHide = '';
+function introCard(c) {
+  if (!S.intro || c.winner !== null || match.st.ev.length || introHide === match.id) return '';
+  ensureHist();
+  return `<div class="card" style="margin:0 0 10px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><div class="mute sm">Gleich geht's los</div><b>${esc(Stats.header(match.st.cfg, c))}</b></div><button class="ghost" style="padding:6px 10px;font-size:.85rem" onclick="introHide=match.id;render()">Ausblenden</button></div>${Stats.intro(VIS, histAll(), match.st.cfg, c)}</div>`;
+}
 function matchView() {
   const st = match.st, c = calc(st.cfg, st.ev), cp = c.P[c.turn];
   const left = 3 - (c.cur ? c.cur.d.length : 0);
@@ -296,7 +303,7 @@ function matchView() {
   return `<div class="wrap"><div class="top"><button class="ghost" onclick="leave()">‹ Zurück</button>
   <span class="mute">Zuschauer-Code <b style="color:var(--chalk)">${match.st.vc || match.id}</b></span>
   <span>${watch ? '' : `<button class="ghost" onclick="toggleCam()">${stream ? 'Kamera aus' : 'Kamera'}</button> `}<button class="ghost" onclick="toggleVoice()" aria-label="Ton an oder aus">${S.on ? '🔊' : '🔇'}</button> <button class="ghost" onclick="toggleSet()" aria-label="Einstellungen">⚙</button> <button class="ghost" onclick="${watch ? 'share(true)' : 'shareOpen=!shareOpen;render()'}">Teilen</button></span></div>${sh}${pc}
-  <div class="board" style="--n:${c.P.length}">${c.P.map((p, i) => col(p, i, c)).join('')}</div>
+  ${introCard(c)}<div class="board" style="--n:${c.P.length}">${c.P.map((p, i) => col(p, i, c)).join('')}</div>
   ${bottom}<div style="height:64px"></div></div>`;
 }
 
@@ -984,6 +991,7 @@ const CHANGELOG = [
     'Spiellevel (A+ bis D−) pro Modus aus den letzten 100 Legs des Spielers; ab 10 Legs, bis 100 Legs mit Kalibrierungsbalken',
     'Profil: neuer Tab „Statistik“ mit allen Werten über alle Spiele, Filter nach Modus und Zeitraum (letzte 10, 30, 100 Legs, dieses Jahr, gesamt) und der Formkurve je Modus',
     'Clips: Gespeicherte Videos waren oft nur wenige Sekunden lang (so lang wie der Abstand zwischen zwei Aufnahmen). Die Aufnahme läuft jetzt beim Speichern weiter, ein Clip ist wieder etwa 15 bis 30 Sekunden lang (einstellbar)',
+    'Spielvorstellung: Vor dem ersten Dart zeigt das Match die Werte der Spieler (Average, Siegrate, Checkout Rate, beste Doppel, 180er und Direktvergleich); lässt sich ausblenden oder in den Einstellungen abschalten',
     'Ton: Klick beim Eintragen jedes Darts (einstellbar) und Ansage jeder Aufnahme nach dem dritten Dart (jede, nur ab 100 oder aus); Zahlen, die noch nicht aufgenommen sind, bleiben still, bis das neue Sprachpaket da ist',
     'Neues Match: optionaler Vorsprung (ein Spieler startet 100 Punkte tiefer, z. B. mit 401); Legs mit Vorsprung zählen als eigener Bereich'
   ], adm: [] },
@@ -1461,7 +1469,7 @@ function copyPc() {
 // ---------- Einstellungen und Ansage ----------
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-const DEF = { on: true, vol: 100, ascore: 'all', clk: true, achk: true, awin: true, voice: 'auto', chk: true, wake: true, vib: false, cam: 'environment', clip: true, clipL: 15, abust: true };
+const DEF = { on: true, vol: 100, ascore: 'all', clk: true, achk: true, awin: true, voice: 'auto', chk: true, intro: true, wake: true, vib: false, cam: 'environment', clip: true, clipL: 15, abust: true };
 let S = { ...DEF };
 try { const sv = JSON.parse(lsGet('ds') || '{}'); S = { ...DEF, ...sv }; if (!sv.ascore) S.ascore = sv.a100 === false ? 'off' : 'all'; } catch (e) {}
 if (lsGet('dv') === '0' && !lsGet('ds')) S.on = false;
@@ -1599,7 +1607,7 @@ function setPanel() {
     + grp('Klick', cb('clk', 'Klick beim Eintragen eines Darts'))
     + grp('Das wird angesagt', `<div class="srow"><span>Aufnahme ansagen</span><select onchange="setS('ascore', this.value)">${op('ascore', 'all', 'Jede Aufnahme')}${op('ascore', 'high', 'Nur ab 100')}${op('ascore', 'off', 'Aus')}</select></div>` + cb('achk', 'Checkout-Hinweis') + cb('awin', 'Leg-, Satz- und Matchgewinn (mit dem wievielten Dart)') + cb('abust', 'Bust'))
     + grp('Testen', `<button class="ghost" style="width:100%;margin-top:10px" onclick="probe()">Probe-Ansage abspielen</button><p class="mute sm">${audioStatus()}</p>`);
-  else if (stab === 'anz') body = grp('Anzeige', cb('chk', 'Checkout-Vorschlag auf dem Bildschirm') + cb('wake', 'Bildschirm anlassen'))
+  else if (stab === 'anz') body = grp('Anzeige', cb('chk', 'Checkout-Vorschlag auf dem Bildschirm') + cb('intro', 'Spielvorstellung vor dem ersten Dart') + cb('wake', 'Bildschirm anlassen'))
     + grp('Eingabe', cb('vib', 'Vibration beim Eintragen (nur Android)'));
   else if (stab === 'cam') body = grp('Kamera', `<div class="srow"><span>Kamera</span><select onchange="setS('cam', this.value)">${op('cam', 'environment', 'Rückkamera')}${op('cam', 'user', 'Frontkamera')}</select></div>`)
     + grp('Clips', cb('clip', 'Clip-Aufnahme (Highlights speichern)')
