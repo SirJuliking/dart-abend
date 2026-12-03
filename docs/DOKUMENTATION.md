@@ -278,3 +278,7 @@ Es gibt keine automatischen Tests im Repository. Bisher wurden Skripte mit Node 
 ## Spielstand im Clip
 - Bei eingeschalteter Option (`clipOv`, Standard an) werden die Clips nicht direkt vom Kamera-Stream, sondern von einer Leinwand aufgenommen: Kamerabild plus Spielstand-Anzeige (`ovGet`, `ovBox`). Gezeichnet wird mit ca. 25 Bildern pro Sekunde, der Stand wird bei jedem Bild aus `match.st` gelesen.
 - Maximale Breite 1280 px. Kostet etwas Leistung und Akku; läuft der Browser im Hintergrund, kann das Zeichnen gedrosselt werden (ruckeliger Clip). Ohne Leinwand-Unterstützung wird wie vorher direkt aufgenommen.
+
+## Cliplänge in der Datei (mp4Fix)
+- MediaRecorder schreibt MP4 als Stream (fragmentiert) mit Dauer 0 im Kopf (`mvhd`, `tkhd`, `mdhd`, kein `mehd`). Manche Galerien (z. B. Samsung) zeigten dann nur die Länge des ersten Teils (ca. 4 s), obwohl das Video länger lief.
+- `mp4Fix(blob)` in `index.html` summiert die Bilddauern aus den `moof`/`trun`-Boxen und trägt die Dauer in die Kopf-Boxen und ein `mehd` ein (Version 0 und 1). Bei jedem unerwarteten Aufbau wird die Datei unverändert gelassen. WebM (Firefox) wird nicht angepasst.

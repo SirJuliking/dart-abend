@@ -999,6 +999,7 @@ async function admRpcTest() {
 let clTab = 'web';
 const CHANGELOG = [
   { d: '03.12.2026', web: [
+    'Clips: die Gesamtlänge wird jetzt in die MP4-Datei geschrieben (der Browser lässt sie leer, manche Galerien zeigten deshalb nur ca. 4 Sekunden an); auf den Speichern-Buttons steht die Cliplänge',
     'Gespeicherte Clips und Gewinnwürfe zeigen jetzt den Spielstand unten links im Video (Format, Namen, Legs/Sets, Restpunkte, wer wirft); der Stand ändert sich im Clip live mit; abschaltbar unter Kamera › Clips › „Spielstand ins Video einblenden“',
     'Training „Legs“: eigene Statistik wie bei den Spielen (ohne Gegner-Werte): gespielte Legs, Average, First 9, Checkout Rate, Effective Checkout, Höchste Aufnahme/Checkout, Spiellevel, Scoring Average, 1./2./3. Dart, 19/20-, 57/60-, Triple-, Bounce-Out-Rate, bestes/schlechtestes/Median-Leg, Bust Rate, Aufnahmen-Zähler, Checkout einzeln, Heatmap, Wurfverteilung; getrennt nach Double/Master/Straight Out, mit Filter nach Legs',
     'Neu in der Spiel- und Gesamtstatistik: Median Leg (mittleres Leg-Average, weniger anfällig für Ausreißer) unter „Schlechtestes Leg“',
@@ -2025,6 +2026,58 @@ function clipStart() {
   CL.tm = setInterval(clipTick, 2000);
 }
 function clipStop() { clearInterval(CL.tm); CL.tm = null; clipOff(); clips.visit = clips.win = null; clipSeq++; }
+// Der Browser schreibt Aufnahmen als Stream ohne Gesamtlänge in die Datei (MP4 ohne Dauer im Kopf). Manche Galerien zeigen dann eine falsche
+// Länge (z. B. 4 s), obwohl das Video länger ist. Hier wird die Dauer aus den Bildern nachgetragen: mvhd/tkhd/mdhd und ein mehd-Eintrag.
+async function mp4Fix(blob) {
+  try {
+    const b = new Uint8Array(await blob.arrayBuffer()), dv = new DataView(b.buffer), tp = (o) => String.fromCharCode(b[o + 4], b[o + 5], b[o + 6], b[o + 7]);
+    const sz = o => { const s = dv.getUint32(o); return s === 1 ? Number(dv.getBigUint64(o + 8)) : s || b.length - o; };
+    const kids = (o, e) => { const r = []; for (let p = o; p + 8 <= e;) { const s = sz(p); if (s < 8) break; r.push([tp(p), p, s]); p += s; } return r; };
+    const top = kids(0, b.length), moov = top.find(x => x[0] === 'moov'); if (!moov) return blob;
+    const mk = kids(moov[1] + 8, moov[1] + moov[2]);
+    const mvhd = mk.find(x => x[0] === 'mvhd'), mvex = mk.find(x => x[0] === 'mvex'); if (!mvhd || !mvex) return blob;
+    if (mk.some(x => x[0] === 'mvex') && kids(mvex[1] + 8, mvex[1] + mvex[2]).some(x => x[0] === 'mehd')) return blob;
+    // Kopf-Boxen gibt es als Version 0 (32 Bit) und Version 1 (64 Bit, schreibt Chrome so)
+    const ts = o => dv.getUint32(o + (b[o + 8] ? 28 : 20)), setD = (o, d, k) => {
+      const v = b[o + 8], p = o + ({ mvhd: [24, 32], tkhd: [28, 36], mdhd: [24, 32] }[k])[v];
+      if (v) dv.setBigUint64(p, BigInt(d)); else dv.setUint32(p, d);
+    };
+    const mvTs = ts(mvhd[1]), tr = {};
+    mk.filter(x => x[0] === 'trak').forEach(t => {
+      const tk = kids(t[1] + 8, t[1] + t[2]), tkhd = tk.find(x => x[0] === 'tkhd'), mdia = tk.find(x => x[0] === 'mdia'); if (!tkhd || !mdia) return;
+      const mdhd = kids(mdia[1] + 8, mdia[1] + mdia[2]).find(x => x[0] === 'mdhd'); if (!mdhd) return;
+      tr[dv.getUint32(tkhd[1] + (b[tkhd[1] + 8] ? 28 : 20))] = { tkhd: tkhd[1], mdhd: mdhd[1], ts: ts(mdhd[1]), d: 0 };
+    });
+    for (const [t, o, s] of top) {
+      if (t !== 'moof') continue;
+      for (const [t2, o2, s2] of kids(o + 8, o + s)) {
+        if (t2 !== 'traf') continue;
+        let id = 0, def = 0, tpd = null;
+        for (const [t3, o3, s3] of kids(o2 + 8, o2 + s2)) {
+          if (t3 === 'tfhd') {
+            const f = dv.getUint32(o3 + 8) & 0xffffff; id = dv.getUint32(o3 + 12); let p = o3 + 16;
+            if (f & 1) return blob; if (f & 2) p += 4; if (f & 8) def = dv.getUint32(p);
+          } else if (t3 === 'trun') {
+            const f = dv.getUint32(o3 + 8) & 0xffffff, n = dv.getUint32(o3 + 12); let p = o3 + 16;
+            if (f & 1) p += 4; if (f & 4) p += 4;
+            const per = ((f & 0x100) ? 4 : 0) + ((f & 0x200) ? 4 : 0) + ((f & 0x400) ? 4 : 0) + ((f & 0x800) ? 4 : 0);
+            for (let i = 0; i < n; i++) { if (tr[id]) tr[id].d += (f & 0x100) ? dv.getUint32(p) : def; p += per; }
+          }
+        }
+      }
+    }
+    const list = Object.values(tr); if (!list.length) return blob;
+    const mdMax = Math.max(...list.map(x => x.d / x.ts)), mvDur = Math.round(mdMax * mvTs);
+    if (!(mvDur > 0)) return blob;
+    list.forEach(x => { setD(x.mdhd, x.d, 'mdhd'); setD(x.tkhd, Math.round(x.d / x.ts * mvTs), 'tkhd'); });
+    setD(mvhd[1], mvDur, 'mvhd');
+    // mehd (fragment_duration) vorne in mvex einfügen, moov und mvex werden 16 Byte größer
+    const mehd = new Uint8Array(20), md = new DataView(mehd.buffer); md.setUint32(0, 20); mehd.set([109, 101, 104, 100], 4); mehd[8] = 1; md.setBigUint64(12, BigInt(mvDur));
+    dv.setUint32(moov[1], moov[2] + 20); dv.setUint32(mvex[1], mvex[2] + 20);
+    const at = mvex[1] + 8;
+    return new Blob([b.subarray(0, at), mehd, b.subarray(at)], { type: blob.type });
+  } catch (e) { return blob; }
+}
 // Clip zum Speichern: bis jetzt aufgelaufene Daten der ältesten laufenden Aufnahme. Die Aufnahme läuft dabei weiter
 // (früher wurde sie gestoppt und neu gestartet, dann waren spätere Clips nur so lang wie der Abstand zwischen zwei Aufnahmen).
 function clipSnap(id) {
@@ -2035,10 +2088,11 @@ function clipSnap(id) {
     if (k < 0) return res(null);
     const r = e.r[k];
     let done = false;
-    const fin = () => {
+    const fin = async () => {
       if (done) return; done = true;
       const type = r.mr.mimeType || CL.type || 'video/webm', ch = r.ch.slice();
-      res(ch.length ? { blob: new Blob(ch, { type }), type, ext: type.includes('mp4') ? 'mp4' : 'webm', secs: Math.round((now - r.t0) / 1000) } : null);
+      let blob = ch.length ? new Blob(ch, { type }) : null; if (blob && type.includes('mp4')) blob = await mp4Fix(blob);
+      res(ch.length ? { blob, type, ext: type.includes('mp4') ? 'mp4' : 'webm', secs: Math.round((now - r.t0) / 1000) } : null);
     };
     try { r.mr.addEventListener('dataavailable', fin, { once: true }); r.mr.requestData(); } catch (er) { return fin(); }  // holt den letzten Teil
     setTimeout(fin, 1500);
