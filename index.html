@@ -2060,12 +2060,12 @@ async function clipWatch() {
   clips.visit = cl; if (info.win) clips.win = cl;
   render();
 }
-const clipWin = () => clips.win ? `<button class="main" style="margin-bottom:6px" onclick="saveClip('win')">🎬 Gewinnwurf speichern (${esc(clips.win.name)})</button>` : '';
+const clipWin = () => clips.win ? `<button class="main" style="margin-bottom:6px" onclick="saveClip('win')">🎬 Gewinnwurf speichern (${esc(clips.win.name)}, ${clips.win.secs} s)</button>` : '';
 function clipBar() {
   if (!S.clip || !window.MediaRecorder) return '';
   const c = clips.visit;
   if (!c) return Object.keys(CL.rec).length ? '<div class="mute sm" style="text-align:center;margin:6px 0">● Clip-Aufnahme läuft</div>' : '';
-  return `<button class="ghost" style="width:100%;margin:6px 0" onclick="saveClip('visit')">🎬 Letzte Aufnahme speichern (${esc(c.name)}, ${c.bust ? 'Bust' : c.sum})</button>`;
+  return `<button class="ghost" style="width:100%;margin:6px 0" onclick="saveClip('visit')">🎬 Letzte Aufnahme speichern (${esc(c.name)}, ${c.bust ? 'Bust' : c.sum}, ${c.secs} s)</button>`;
 }
 async function saveClip(k) {
   const c = clips[k]; if (!c) return toast('Kein Clip vorhanden');
