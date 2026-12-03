@@ -999,6 +999,7 @@ async function admRpcTest() {
 let clTab = 'web';
 const CHANGELOG = [
   { d: '03.12.2026', web: [
+    'Clips: 3 Sekunden Nachlauf nach dem Eintragen, damit der neue Spielstand am Ende des Videos zu sehen ist (die Anzeige zeigte vorher nur den Stand vor der Aufnahme)',
     'Clips: die Gesamtlänge wird jetzt in die MP4-Datei geschrieben (der Browser lässt sie leer, manche Galerien zeigten deshalb nur ca. 4 Sekunden an); auf den Speichern-Buttons steht die Cliplänge',
     'Gespeicherte Clips und Gewinnwürfe zeigen jetzt den Spielstand unten links im Video (Format, Namen, Legs/Sets, Restpunkte, wer wirft); der Stand ändert sich im Clip live mit; abschaltbar unter Kamera › Clips › „Spielstand ins Video einblenden“',
     'Training „Legs“: eigene Statistik wie bei den Spielen (ohne Gegner-Werte): gespielte Legs, Average, First 9, Checkout Rate, Effective Checkout, Höchste Aufnahme/Checkout, Spiellevel, Scoring Average, 1./2./3. Dart, 19/20-, 57/60-, Triple-, Bounce-Out-Rate, bestes/schlechtestes/Median-Leg, Bust Rate, Aufnahmen-Zähler, Checkout einzeln, Heatmap, Wurfverteilung; getrennt nach Double/Master/Straight Out, mit Filter nach Legs',
@@ -1897,6 +1898,7 @@ addEventListener('pageshow', comeBack); addEventListener('online', comeBack);
 // ---------- Clips: letzte Aufnahme und Gewinnwurf speichern ----------
 // Zwei Aufnahmen laufen versetzt im Hintergrund und werden nach 2 x Clip-Länge neu gestartet.
 // Bei einer abgeschlossenen Aufnahme wird die ältere gestoppt: das ergibt eine komplette, abspielbare Datei.
+const CLIP_POST = 3000;
 const CL = { rec: {}, tm: null, type: '', ext: 'webm', ok: false };
 const clips = { visit: null, win: null };
 let cw = { n: 0, vis: 0 }, clipSeq = 0;
@@ -2108,6 +2110,9 @@ async function clipWatch() {
   const last = c.P.flatMap(p => p.v.map(v => ({ p, v }))).sort((a, b) => b.v.n - a.v.n)[0];
   const info = { name: last.p.name, sum: last.v.sum, bust: !!last.v.bust, win: c.winner !== null }, cid = clipPick(c.P.indexOf(last.p));
   const mine = match, seq = ++clipSeq;
+  // Nachlauf: Die Punkte werden erst nach dem dritten Dart eingetragen. Der Clip läuft noch kurz weiter, damit der neue Stand im Video zu sehen ist
+  await new Promise(r => setTimeout(r, CLIP_POST));
+  if (match !== mine || seq !== clipSeq) return;
   const cl = await clipSnap(cid);
   if (match !== mine || seq !== clipSeq || !cl) return;
   Object.assign(cl, info);

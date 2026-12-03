@@ -282,3 +282,5 @@ Es gibt keine automatischen Tests im Repository. Bisher wurden Skripte mit Node 
 ## Cliplänge in der Datei (mp4Fix)
 - MediaRecorder schreibt MP4 als Stream (fragmentiert) mit Dauer 0 im Kopf (`mvhd`, `tkhd`, `mdhd`, kein `mehd`). Manche Galerien (z. B. Samsung) zeigten dann nur die Länge des ersten Teils (ca. 4 s), obwohl das Video länger lief.
 - `mp4Fix(blob)` in `index.html` summiert die Bilddauern aus den `moof`/`trun`-Boxen und trägt die Dauer in die Kopf-Boxen und ein `mehd` ein (Version 0 und 1). Bei jedem unerwarteten Aufbau wird die Datei unverändert gelassen. WebM (Firefox) wird nicht angepasst.
+
+- **Nachlauf:** Clips enden `CLIP_POST` (3 s) nach dem Eintragen der Aufnahme. Weil die Punkte meist erst nach dem dritten Dart eingegeben werden, zeigt die eingebrannte Anzeige sonst während des ganzen Wurfs noch den alten Stand.
