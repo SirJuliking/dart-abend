@@ -999,6 +999,7 @@ async function admRpcTest() {
 let clTab = 'web';
 const CHANGELOG = [
   { d: '03.12.2026', web: [
+    'Clips: Schlüsselbild jetzt jede Sekunde statt alle ca. 4 Sekunden; vorher fehlte am Ende des Clips das letzte angefangene Stück (bis 4 s), dadurch war der Clip kürzer als angezeigt und der neue Spielstand fehlte',
     'Clips: 3 Sekunden Nachlauf nach dem Eintragen, damit der neue Spielstand am Ende des Videos zu sehen ist (die Anzeige zeigte vorher nur den Stand vor der Aufnahme)',
     'Clips: die Gesamtlänge wird jetzt in die MP4-Datei geschrieben (der Browser lässt sie leer, manche Galerien zeigten deshalb nur ca. 4 Sekunden an); auf den Speichern-Buttons steht die Cliplänge',
     'Gespeicherte Clips und Gewinnwürfe zeigen jetzt den Spielstand unten links im Video (Format, Namen, Legs/Sets, Restpunkte, wer wirft); der Stand ändert sich im Clip live mit; abschaltbar unter Kamera › Clips › „Spielstand ins Video einblenden“',
@@ -1996,7 +1997,7 @@ function ovDrop(id) {
 }
 function clipStartRec(e, i) {
   try {
-    const o = { videoBitsPerSecond: Object.keys(CL.rec).length > 1 ? 1000000 : 1500000 }; if (CL.type) o.mimeType = CL.type;
+    const o = { videoBitsPerSecond: Object.keys(CL.rec).length > 1 ? 1000000 : 1500000, videoKeyFrameIntervalDuration: 1000 }; if (CL.type) o.mimeType = CL.type;   // alle 1 s ein Schlüsselbild: sonst fehlt am Ende bis zu 4 s (offenes Stück wird nicht ausgegeben)
     const mr = new MediaRecorder(ovGet(e.id, e.src), o), r = { mr, t0: Date.now(), ch: [] };
     mr.ondataavailable = ev => { if (ev.data && ev.data.size) r.ch.push(ev.data); };
     mr.start(1000);

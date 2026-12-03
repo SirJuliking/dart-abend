@@ -284,3 +284,5 @@ Es gibt keine automatischen Tests im Repository. Bisher wurden Skripte mit Node 
 - `mp4Fix(blob)` in `index.html` summiert die Bilddauern aus den `moof`/`trun`-Boxen und trägt die Dauer in die Kopf-Boxen und ein `mehd` ein (Version 0 und 1). Bei jedem unerwarteten Aufbau wird die Datei unverändert gelassen. WebM (Firefox) wird nicht angepasst.
 
 - **Nachlauf:** Clips enden `CLIP_POST` (3 s) nach dem Eintragen der Aufnahme. Weil die Punkte meist erst nach dem dritten Dart eingegeben werden, zeigt die eingebrannte Anzeige sonst während des ganzen Wurfs noch den alten Stand.
+
+- **Clipende:** Der MP4-Muxer des Browsers gibt ein Stück erst am nächsten Schlüsselbild aus. Mit dem Standardabstand (ca. 4 s) fehlte am Ende des Clips bis zu 4 s. `videoKeyFrameIntervalDuration: 1000` setzt den Abstand auf 1 s (Browser ohne diese Option ignorieren sie).
