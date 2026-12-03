@@ -734,7 +734,7 @@ function trainGo() {
 // Zweites Gerät als Kamera: tritt einer laufenden Trainingseinheit bei, zeigt den Stand live und macht die Clips (trägt nichts ein)
 let tch = null, tshare = false;
 const tchOff = () => { const c = tch; tch = null; if (c) { try { db.removeChannel(c); } catch (e) {} } };
-function trainShare() { tshare = !tshare; if (tshare) { TS.saved = 1; tsave(); } render(); }
+function trainShare() { tshare = !tshare; if (tshare) { TS.saved = 1; tsave(); if (!camCh) camJoin(TS.id); } render(); }
 async function joinTrain(id) {
   const { data, error } = await db.from('matches').select('state').eq('id', id).maybeSingle();
   if (error || !data || !data.state.tr || data.state.del) return toast('Training nicht gefunden');
@@ -742,6 +742,8 @@ async function joinTrain(id) {
   TS = { ...data.state.tr, watch: true };
   tch = db.channel('tr' + id).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'matches', filter: 'id=eq.' + id },
     p => { const t = p.new.state && p.new.state.tr; if (t && TS && TS.id === id) { Object.assign(TS, t, { watch: true }); render(); } }).subscribe();
+  if (camCh) camLeave();
+  camJoin(id);   // gleiche Kameraverbindung wie im Match: das andere Gerät sieht das Kamerabild und macht ebenfalls Clips
   mult = 1; wake(); clipStart(); render(); scrollTo(0, 0);
 }
 function trainLeave() {
@@ -865,7 +867,7 @@ function trainRun() {
     ${chipsOf(c.c.cur ? c.c.cur.d.map(lbl) : (P.v.length ? P.v.at(-1).d.map(lbl) : []))}</div>${hintOf(P.rem, left)}`;
   }
   if (s.watch) return `<div class="wrap">${top}<p class="mute sm" style="text-align:center">Kamera-Gerät: Du filmst, der Stand kommt vom anderen Gerät.</p>${body}${clipBar()}${done ? clipWin() + '<button class="main" onclick="trainLeave()">Fertig</button>' : ''}</div>`;
-  const share = tshare ? `<div class="card"><div class="mute sm">Am zweiten Gerät: Start › Beitreten und diesen Code eingeben</div><div class="num big" style="font-size:2rem">${esc(s.id)}</div><div class="mute sm">Dieses Gerät trägt die Punkte ein, das andere filmt und macht die Clips.</div></div>` : '';
+  const share = tshare ? `<div class="card"><div class="mute sm">Am zweiten Gerät: Start › Beitreten und diesen Code eingeben</div><div class="num big" style="font-size:2rem">${esc(s.id)}</div><div class="mute sm">Dieses Gerät trägt die Punkte ein, das andere filmt. Das Kamerabild erscheint hier, und die Clip-Buttons gibt es auf beiden Geräten.</div></div>` : '';
   const shareBtn = `<button class="ghost" style="width:100%;margin-top:10px" onclick="trainShare()">${tshare ? 'Code ausblenden' : 'Zweites Gerät als Kamera verbinden'}</button>`;
   if (done) return `<div class="wrap">${top}${body}${clipBar()}${clipWin()}${trainDone(s, st)}</div>`;
   return `<div class="wrap">${top}${body}${clipBar()}${pad()}${share}${shareBtn}${end}</div>`;
@@ -1015,6 +1017,7 @@ async function admRpcTest() {
 let clTab = 'web';
 const CHANGELOG = [
   { d: '03.12.2026', web: [
+    'Training mit zweitem Gerät: beide Geräte sind wie im Match über die Kameraverbindung gekoppelt, das Tablet sieht das Kamerabild vom Handy und hat ebenfalls Clip-Buttons (Clips mit Scoreboard werden auf beiden Geräten aufgenommen)',
     'Training mit zweitem Gerät als Kamera: im Training „Zweites Gerät als Kamera verbinden“ zeigt einen Code (TR-…); am Handy unter Beitreten eingeben, dann filmt das Handy, zeigt den Stand live und macht die Clips mit Scoreboard; die Punkte trägt weiter das erste Gerät ein',
     'Clips auch im Training (Kamera-Knopf im Training): Clip nach jeder Aufnahme, Gewinn-Clip am Ende; Legs mit Scoreboard (Name, Legs, Rest), Finishing/Scoring/Zielfeld mit eigener Anzeige (Rest und Quote, Average, Treffer)',
     'Spielstand im Clip neu gestaltet: Logo links, schmale Schrift in Großbuchstaben, Legs (und Sets) in Farbkästchen je Spieler, Restpunkte rechts; Kopfzeile nur mit dem Format',
