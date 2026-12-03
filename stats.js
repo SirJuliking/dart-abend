@@ -82,7 +82,7 @@
     const T = {
       legs: 0, won: 0, lS: 0, lSw: 0, lA: 0, lAw: 0, pts: 0, dr: 0, f9p: 0, f9d: 0, vis: 0, hi: 0, hf: 0, att: 0, hit: 0, effN: 0, effD: 0, punN: 0, punD: 0,
       byT: { S: {}, D: {}, T: {} }, scP: 0, scD: 0, kp: [0, 0, 0], kc: [0, 0, 0], h1920: 0, v57: 0, trip: 0, boH: 0, boD: 0, convN: 0, convD: 0,
-      best: null, worst: null, leaveN: 0, leaveD: 0, bust: 0, bustD: 0, cnt: THR.map(() => 0), seg: {}, bull: 0, miss: 0,
+      best: null, worst: null, lavg: [], leaveN: 0, leaveD: 0, bust: 0, bustD: 0, cnt: THR.map(() => 0), seg: {}, bull: 0, miss: 0,
       cl: bk(), ot: bk(), rx: bk(), ro: bk(), rules: new Set(), gm: new Map()
     };
     for (const L of recs) {
@@ -91,6 +91,7 @@
       T.rules.add(L.rule); T.gm.set(L.gid, L.gw);
       const avg = L.dr ? L.pts / L.dr * 3 : 0;
       if (L.dr) {
+        T.lavg.push(avg);
         if (L.won && (!T.best || avg > T.best.avg)) T.best = { avg, darts: L.dr };
         if (!T.worst || avg < T.worst.avg) T.worst = { avg };
       }
@@ -205,6 +206,11 @@
     if (a.a && b.a) { const d = (a.h / a.a - b.h / b.a) * 100; parts.push(sgn(d, 2) + ' % Checkout'); if (n === null) n = d; }
     return parts.length ? V(parts[0], parts[1], n) : null;
   }
+  function medV(T) {
+    if (!T.lavg.length) return null;
+    const a = [...T.lavg].sort((x, y) => x - y), m = a.length >> 1, v = a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+    return V(f1(v) + ' Avg', a.length + ' Legs', v);
+  }
   function page1(Ts, ctx) {
     const R = [], one = Ts.length === 1;
     const clutch = clutchV;
@@ -240,6 +246,7 @@
     R.push(row('Leg-Konvertierung', Ts.map(T => pctv(T.convN, T.convD)), 1));
     R.push(row('Bestes Leg', Ts.map(T => T.best ? V(f1(T.best.avg) + ' Avg', T.best.darts + ' Darts', T.best.avg) : null), 1));
     R.push(row('Schlechtestes Leg', Ts.map(T => T.worst ? V(f1(T.worst.avg) + ' Avg', null, T.worst.avg) : null), 1));
+    R.push(row('Median Leg', Ts.map(medV), 1, 'mittleres Leg, weniger anfällig für Ausreißer'));
     R.push(row('Leave-Qualität', Ts.map(T => pctv(T.leaveN, T.leaveD)), 1));
     R.push(row('Bust Rate', Ts.map(T => pctv(T.bust, T.bustD)), -1));
     R.push(row('Reaktion nach Leg-Verlust', Ts.map(T => T.rx.d && T.ro.d ? (d => V(sgn(d, 2) + ' Avg', null, d))(T.rx.p / T.rx.d * 3 - T.ro.p / T.ro.d * 3) : null), 1));
@@ -291,6 +298,42 @@
     R.push(row('Bull', Ts.map(T => sp(T, T.bull)), 0), row('Weg (0 Punkte)', Ts.map(T => sp(T, T.miss)), 0));
     return R.join('');
   }
+  // ---------- Training (alleine, Legs): wie die Spielstatistik, ohne alles, was einen Gegner braucht ----------
+  function tpage1(T, ctx) {
+    const R = [];
+    R.push(row('Gespielte Legs', [intv(T.legs)], 0), row('Average', [avgv(T.pts, T.dr)], 1), row('First 9 Average', [avgv(T.f9p, T.f9d)], 1));
+    R.push(row('Checkout Rate gesamt', [pctv(T.hit, T.att)], 1), row('Effective Checkout', [pctv(T.effN, T.effD)], 1));
+    R.push(row('Höchste Aufnahme', [T.vis ? intv(T.hi) : null], 1), row('Höchster Checkout', [T.hf ? intv(T.hf) : null], 1));
+    R.push(row('Spiellevel', [ctx.dist ? V(ctx.dist.t, ctx.dist.s, null) : null], 0, 'Verteilung der Einheiten'));
+    return R.join('');
+  }
+  function tpage2(T) {
+    const R = [], one = f => [f(T)];
+    R.push(row('Scoring Average', [avgv(T.scP, T.scD)], 1));
+    [0, 1, 2].forEach(j => R.push(row(`Ø ${j + 1}. Dart ×3`, [T.kc[j] ? V(f1(T.kp[j] / T.kc[j] * 3), null, T.kp[j] / T.kc[j]) : null], 1)));
+    R.push(row('19/20-Trefferrate', [pctv(T.h1920, T.dr)], 1), row('57/60-Trefferrate', [pctv(T.v57, T.vis)], 1), row('Triple Rate', [pctv(T.trip, T.dr)], 1));
+    R.push(row('Bounce Out Rate', [pctv(T.boH, T.boD)], -1));
+    R.push(row('Bestes Leg', [T.best ? V(f1(T.best.avg) + ' Avg', T.best.darts + ' Darts', T.best.avg) : null], 1));
+    R.push(row('Schlechtestes Leg', [T.worst ? V(f1(T.worst.avg) + ' Avg', null, T.worst.avg) : null], 1));
+    R.push(row('Median Leg', [medV(T)], 1), row('Bust Rate', [pctv(T.bust, T.bustD)], -1));
+    return R.join('');
+  }
+  // rows: Trainingszeilen der Art "leg" als { id, created_at, state: { cfg, ev } } in zeitlicher Reihenfolge
+  function trainData(rows, mode, per) {
+    const H = hist(rows), key = rows.length ? rows[0].state.cfg.players[0].trim().toLowerCase() : '';
+    const all = playerRecs(rows, key).filter(x => x.region === mode), recs = filterRecs(all, mode, per), T = tally(recs);
+    const cnt = { A: 0, B: 0, C: 0, D: 0, na: 0 }, seen = new Set();
+    recs.forEach(x => {
+      if (seen.has(x.gid)) return; seen.add(x.gid);
+      const l = level(H, x.key, x.region, x.gi); if (l.grade) cnt[l.grade[0]]++; else cnt.na++;
+    });
+    const n = cnt.A + cnt.B + cnt.C + cnt.D;
+    const dist = n ? { t: `A ${cnt.A} · B ${cnt.B} · C ${cnt.C} · D ${cnt.D}`, s: cnt.na ? cnt.na + ' Einheiten ohne Level' : null } : null;
+    const f = form(H, key, mode), modes = ['double', 'master', 'single'].filter(m => playerRecs(rows, key).some(x => x.region === m));
+    return { T, ctx: { dist, names: [recs[0] ? recs[0].name : key] }, cards: f ? [{ g: mode, f }] : [], n: recs.length, empty: !recs.length, modes };
+  }
+  function trainHtml(d, page) { return page === 0 ? tpage1(d.T, d.ctx) : page === 1 ? tpage2(d.T) : page3([d.T], d.ctx); }
+
   const PAGES = [page1, page2, page3];
   const TITLES = ['Übersicht', 'Details', 'Zähler & Checkout'];
 
@@ -383,7 +426,7 @@
     return R.join('');
   }
 
-  const api = { intro, inSet, restType, isHcp, prep, legsOf, recsOf, tally, hist, level, form, summary, windowOf, gameData, gameHtml, totalData, totalHtml, cardsHtml, filterRecs, playerRecs, header, TITLES, REGS, GR, THR };
+  const api = { intro, inSet, restType, isHcp, prep, legsOf, recsOf, tally, hist, level, form, summary, windowOf, gameData, gameHtml, totalData, totalHtml, trainData, trainHtml, cardsHtml, filterRecs, playerRecs, header, TITLES, REGS, GR, THR };
   root.Stats = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

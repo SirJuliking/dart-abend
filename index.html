@@ -349,6 +349,8 @@ function mstats(c) {
   });
 }
 // ---------- Statistik-Seiten (Berechnung und Darstellung in stats.js) ----------
+let tmode = '', tper = 'all', tpg = 0;
+const setTf = (k, v) => { if (k === 'm') tmode = v; else if (k === 'p') tper = v; else tpg = v; const y = scrollY; render(); scrollTo(0, y); };
 let spage = 0, gpage = 0, sfMode = 'all', sfPer = 'all', HX = null, HXk = '', HA = null, histId = '';
 function histAll() { return HA ??= Stats.hist(VIS); }
 function histGame() {   // Historie mit dem aktuellen Match an seiner Stelle (ohne Zwischenspeicher des Matches selbst)
@@ -890,10 +892,20 @@ function trainTab(rows) {
     out += `<div class="card" style="overflow-x:auto"><h2>Zielfeld</h2><table><tr><th>Feld</th><th>Einheiten</th><th>Treffer</th><th>Quote</th><th>Beste</th></tr>${tbl}</table></div>`;
   }
   if (lg.length) {
-    const L = lg.flatMap(x => x.st.legs), D = sum(lg, t => t.darts), P = sum(lg, t => t.pts), ch = sum(lg, t => t.ch), co = sum(lg, t => t.co);
-    const b = {}; lg.forEach(x => { const k = x.s.cfg.start; (b[k] ??= []).push(...x.st.legs); });
-    out += kvc('Legs', [['Legs gewonnen', L.length], ['Ø Darts pro Leg', L.length ? (L.reduce((a, c) => a + c, 0) / L.length).toFixed(1) : '–'], ['Average', D ? (P / D * 3).toFixed(1) : '–'], ['Checkout-Quote', ch ? pc0(co, ch) + ' (' + co + '/' + ch + ')' : '–'],
-      ...Object.entries(b).map(([k, a]) => ['Bestes ' + k + '-Leg', a.length ? Math.min(...a) + ' Darts' : '–'])]);
+    const trows = rows.filter(r => r.state.tr.kind === 'leg').sort((a, b) => new Date(a.created_at) - new Date(b.created_at)).map(r => ({ id: r.id, created_at: r.created_at, state: { cfg: r.state.tr.cfg, ev: r.state.tr.ev } }));
+    const ms = Stats.trainData(trows, 'double', 'all').modes;
+    if (ms.length) {
+      if (!ms.includes(tmode)) tmode = ms[0];
+      const d = Stats.trainData(trows, tmode, tper), chip = (on, f, l) => `<button class="chip ${on ? 'on' : ''}" onclick="${f}">${l}</button>`;
+      const fm = ms.map(m => chip(tmode === m, `setTf('m','${m}')`, Stats.REGS[m])).join('');
+      const fp = [[10, 'Letzte 10 Legs'], [30, '30 Legs'], [100, '100 Legs'], ['all', 'Gesamt']].map(([v, l]) => chip(tper === v, `setTf('p',${typeof v === 'string' ? "'" + v + "'" : v})`, l)).join('');
+      const tabs = ['Übersicht', 'Details', 'Checkout'].map((t, i) => `<button class="${tpg === i ? 'on' : ''}" onclick="setTf('g',${i})">${t}</button>`).join('');
+      out += `<div class="lbl" style="margin:14px 2px 6px">Legs (alleine)</div>${Stats.cardsHtml(d.cards)}<div class="flt">${fm}</div><div class="flt">${fp}</div>
+      <div class="card"><div class="mute sm">${d.n} ${d.n === 1 ? 'Leg' : 'Legs'} in der Auswahl</div><div class="seg">${tabs}</div>${d.empty ? '<p class="mute">Für diese Auswahl gibt es keine Daten.</p>' : Stats.trainHtml(d, tpg)}</div>`;
+    } else {
+      const L = lg.flatMap(x => x.st.legs);
+      out += kvc('Legs', [['Legs gewonnen', L.length]]) + '<p class="mute sm">Noch kein vollständiges Leg gespielt.</p>';
+    }
   }
   const f = {}; let nd = 0;
   rows.forEach(r => { const s = r.state.tr; if (s.kind !== 'fin') s.ev.forEach(e => { if (e[0]) { const k = tkey(e); f[k] = (f[k] || 0) + 1; nd++; } }); });
@@ -987,6 +999,8 @@ async function admRpcTest() {
 let clTab = 'web';
 const CHANGELOG = [
   { d: '03.12.2026', web: [
+    'Training „Legs“: eigene Statistik wie bei den Spielen (ohne Gegner-Werte): gespielte Legs, Average, First 9, Checkout Rate, Effective Checkout, Höchste Aufnahme/Checkout, Spiellevel, Scoring Average, 1./2./3. Dart, 19/20-, 57/60-, Triple-, Bounce-Out-Rate, bestes/schlechtestes/Median-Leg, Bust Rate, Aufnahmen-Zähler, Checkout einzeln, Heatmap, Wurfverteilung; getrennt nach Double/Master/Straight Out, mit Filter nach Legs',
+    'Neu in der Spiel- und Gesamtstatistik: Median Leg (mittleres Leg-Average, weniger anfällig für Ausreißer) unter „Schlechtestes Leg“',
     'Begrüßung mit Namen vor dem Match („Julius gegen Max, Game on“) aus eigenen Aufnahmen (Paket sprache4, aufnehmen.html?namen); unaufgenommene Namen werden als „Spieler eins/zwei“ gesprochen; aufgenommene Namen ersetzen das auch bei „Leg für …“ und beim Checkout-Hinweis; abschaltbar unter Ton',
   ] },
   { d: '02.12.2026', web: [

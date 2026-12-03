@@ -267,3 +267,10 @@ Es gibt keine automatischen Tests im Repository. Bisher wurden Skripte mit Node 
 | Homescreen-Symbol fehlt | App vom Homescreen entfernen und neu hinzufügen (Icons liegen in `icons/`) |
 | Match ist weg | Vermutlich automatisch aufgeräumt: Admin → Matches → Papierkorb → Wiederherstellen; Einstellung unter Daten |
 | Neues Match lässt sich nicht öffnen | Alte Matches aus Version 1 sind nicht kompatibel |
+
+
+## Training: Statistik der Legs
+- Für Trainingseinheiten der Art „Legs“ nutzt `stats.js` dieselbe Engine wie bei den Spielen (`Stats.trainData` / `trainHtml`), jede Einheit ist ein Ein-Spieler-Match mit `cfg.players = [Name]`.
+- Getrennt nach Modus (Double/Master/Straight Out) und filterbar nach den letzten 10/30/100 Legs. Spiellevel und Form nutzen die Historie der Trainingseinheiten (je Modus, letzte 100 Legs).
+- Weggelassen, weil sie einen Gegner brauchen: Punish Quote, Clutch Faktor, Leg-Siegrate, Legs mit/gegen Anwurf, Leg-Konvertierung.
+- Neu überall: **Median Leg** (Median der Leg-Averages).
