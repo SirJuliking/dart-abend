@@ -729,10 +729,10 @@ function trainGo() {
   TS = { id: 'TR-' + code(6), name, kind, rule: trule, ts: Date.now(), ev: [], o: { n: kind === 'leg' ? 0 : tn, range: trange, goal: tgoal, field: tfield } };
   if (kind === 'fin') { TS.rs = []; TS.rs.push(trand()); }
   if (kind === 'leg') TS.cfg = { start: tstart, legs: tlegs, sets: 1, players: [name], outs: [trule] };
-  mult = 1; wake(); render(); scrollTo(0, 0);
+  mult = 1; wake(); clipStart(); render(); scrollTo(0, 0);
 }
 function trainLeave() {
-  TS = null; camLeave(); unwake(); view = 'tsetup'; loadKnown(); render();
+  TS = null; clipStop(); camLeave(); unwake(); view = 'tsetup'; loadKnown(); render();
 }
 function tdart(x) {
   const e = dartEv(x); if (!e) return;
@@ -851,8 +851,8 @@ function trainRun() {
     <div class="num big">${P.rem}</div><div class="mute sm">Darts in diesem Leg: ${ld} · Ø ${st.darts ? st.avg.toFixed(1) : '–'}${st.legs.length ? ' · Bestes Leg: ' + Math.min(...st.legs) : ''}</div>
     ${chipsOf(c.c.cur ? c.c.cur.d.map(lbl) : (P.v.length ? P.v.at(-1).d.map(lbl) : []))}</div>${hintOf(P.rem, left)}`;
   }
-  if (done) return `<div class="wrap">${top}${body}${trainDone(s, st)}</div>`;
-  return `<div class="wrap">${top}${body}${pad()}${end}</div>`;
+  if (done) return `<div class="wrap">${top}${body}${clipBar()}${clipWin()}${trainDone(s, st)}</div>`;
+  return `<div class="wrap">${top}${body}${clipBar()}${pad()}${end}</div>`;
 }
 function trainDone(s, st) {
   const kv = s.kind === 'fin' ? [['Geschafft', st.ok + ' von ' + st.att], ['Quote', pc0(st.ok, st.att)]]
@@ -999,6 +999,7 @@ async function admRpcTest() {
 let clTab = 'web';
 const CHANGELOG = [
   { d: '03.12.2026', web: [
+    'Clips auch im Training (Kamera-Knopf im Training): Clip nach jeder Aufnahme, Gewinn-Clip am Ende; Legs mit Scoreboard (Name, Legs, Rest), Finishing/Scoring/Zielfeld mit eigener Anzeige (Rest und Quote, Average, Treffer)',
     'Spielstand im Clip neu gestaltet: Logo links, schmale Schrift in Großbuchstaben, Legs (und Sets) in Farbkästchen je Spieler, Restpunkte rechts; Kopfzeile nur mit dem Format',
     'Clips: Schlüsselbild jetzt jede Sekunde statt alle ca. 4 Sekunden; vorher fehlte am Ende des Clips das letzte angefangene Stück (bis 4 s), dadurch war der Clip kürzer als angezeigt und der neue Spielstand fehlte',
     'Clips: 3 Sekunden Nachlauf nach dem Eintragen, damit der neue Spielstand am Ende des Videos zu sehen ist (die Anzeige zeigte vorher nur den Stand vor der Aufnahme)',
@@ -1340,7 +1341,7 @@ function throwLog(c) {
   return `<details style="margin-top:12px;text-align:left"><summary style="cursor:pointer;color:var(--mute)">Alle Würfe ansehen</summary><div style="overflow-x:auto">${body}</div></details>`;
 }
 
-function render0() { if (match) { hear(); clipWatch(); } $('#app').innerHTML = (match ? matchView() : TS ? trainRun() : view === 'new' ? newView() : view === 'join' ? joinView() : view === 'tsetup' ? tsetup() : view === 'aedit' && adm && AE ? aeView() : view === 'admin' && adm ? admView() : view === 'stats' ? statsView() : view === 'player' ? playerView() : view === 'duel' ? duelView() : view === 'hist' ? histView() : home()) + (showSet ? setPanel() : '') + (camPick && match ? pickPanel() : '') + (adm && adel !== null && view === 'admin' && atab === 'p' ? adelPanel() : ''); }
+function render0() { if (match) { hear(); clipWatch(); } else if (TS) clipWatch(); $('#app').innerHTML = (match ? matchView() : TS ? trainRun() : view === 'new' ? newView() : view === 'join' ? joinView() : view === 'tsetup' ? tsetup() : view === 'aedit' && adm && AE ? aeView() : view === 'admin' && adm ? admView() : view === 'stats' ? statsView() : view === 'player' ? playerView() : view === 'duel' ? duelView() : view === 'hist' ? histView() : home()) + (showSet ? setPanel() : '') + (camPick && match ? pickPanel() : '') + (adm && adel !== null && view === 'admin' && atab === 'p' ? adelPanel() : ''); }
 function toast(t) {
   const el = document.createElement('div'); el.className = 'toast'; el.textContent = t;
   document.body.appendChild(el); setTimeout(() => el.remove(), 2000);
@@ -1630,7 +1631,7 @@ function toggleVoice() {
   toast(S.on ? (pack && S.voice === 'auto' ? 'Ton an (deine Aufnahmen)' : 'Ton an (Gerätestimme)') : 'Ton aus');
   render();
 }
-function setS(k, v) { S[k] = v; saveS(); if (k === 'wake') (v ? wake() : unwake()); if (k === 'on' && !v) stopAll(); if ((k === 'clip' || k === 'clipL' || k === 'clipOv') && match) { clipOff(); clipStart(); } render(); }
+function setS(k, v) { S[k] = v; saveS(); if (k === 'wake') (v ? wake() : unwake()); if (k === 'on' && !v) stopAll(); if ((k === 'clip' || k === 'clipL' || k === 'clipOv') && (match || TS)) { clipOff(); clipStart(); } render(); }
 function volSet(v) { S.vol = +v; saveS(); }
 function toggleSet() { showSet = !showSet; render(); }
 function probe() { unlock(); speak([{ t: 'Einhundertachtzig!', k: ['n180'] }]); }
@@ -1939,44 +1940,62 @@ function clipPick(pi) {
 // Das Kamerabild wird auf eine Leinwand gezeichnet, der Spielstand darüber, und die Leinwand wird aufgenommen (wie beim digitalen Zoom).
 // Der Stand wird bei jedem Bild neu gelesen, ändert er sich während des Clips, ändert sich auch die Anzeige im Video.
 const OV = {}; let ovKey = '', ovC = null;
+const ovGame = () => match ? { id: match.id, cfg: match.st.cfg, ev: match.st.ev } : TS && TS.cfg ? { id: TS.id, cfg: TS.cfg, ev: TS.ev, tr: 1 } : null;
 function ovState() {
-  if (!match) return null;
-  const k = match.id + '|' + match.st.ev.length;
-  if (ovKey !== k) { ovKey = k; ovC = calc(match.st.cfg, match.st.ev); }
+  const g = ovGame(); if (!g) return null;
+  const k = g.id + '|' + g.ev.length;
+  if (ovKey !== k) { ovKey = k; ovC = calc(g.cfg, g.ev); }
   return ovC;
 }
 const OVLOGO = new Image(); OVLOGO.src = 'icons/icon-192.png';
 const OVCOL = ['#d62828', '#f59e0b', '#2f6fdd', '#22a559'];
+// Modell der Anzeige: { head, cols: [Spaltentitel], rows: [{ name, cells: [..], big, turn }] }
+let ovMk = '', ovM = null;
+function ovModel() {
+  const g = ovGame();
+  if (g) {
+    const k = g.id + '|' + g.ev.length + '|' + (g.tr ? 1 : 0); if (ovMk === k) return ovM;
+    const c = ovState(), cfg = g.cfg;
+    const fmt = cfg.sets > 1 ? `Best of ${2 * cfg.sets - 1} Sets` : `First to ${cfg.legs} ${cfg.legs > 1 ? 'Legs' : 'Leg'}`;
+    ovMk = k; return ovM = { head: (g.tr ? 'Training · ' : '') + fmt, cols: cfg.sets > 1 ? ['Sets', 'Legs'] : ['Legs'],
+      rows: c.P.map((p, i) => ({ name: p.name.trim().toUpperCase(), cells: cfg.sets > 1 ? [p.sets, p.legs] : [p.legs], big: p.rem, turn: c.winner === null && c.turn === i })) };
+  }
+  if (TS) {   // Finishing, Scoring, Zielfeld
+    const k = TS.id + '|' + TS.ev.length + '|t'; if (ovMk === k) return ovM;
+    const c = tcalc(TS), st = tstat(TS), rows = [];
+    if (TS.kind === 'fin') rows.push({ name: 'REST', big: c.cur ? c.cur.rem : TS.rs[c.vis.length] }, { name: 'GESCHAFFT', big: st.ok + '/' + st.att });
+    else if (TS.kind === 'sc') rows.push({ name: 'AVERAGE', big: st.darts ? st.avg.toFixed(1) : '–' }, { name: 'AUFNAHME', big: c.vis.length + 1 });
+    else rows.push({ name: 'TREFFER', big: st.hits + '/' + st.darts }, { name: 'ZIEL', big: TS.o.field });
+    ovMk = k; return ovM = { head: 'Training · ' + TK[TS.kind] + ' · ' + TS.name, cols: [], rows };
+  }
+  return null;
+}
 function ovBox(ctx, W, H) {
-  const c = ovState(); if (!c || !match) return;
-  const cfg = match.st.cfg, n = c.P.length, k = Math.min(W / 1080, H / 720), F = '"Roboto Condensed","Arial Narrow",sans-serif';
+  const m = ovModel(); if (!m) return;
+  const n = m.rows.length, k = Math.min(W / 1080, H / 720), F = '"Roboto Condensed","Arial Narrow",sans-serif';
   const hh = 34 * k, rh = 46 * k, pad = 12 * k, bh = pad * 2 + hh + n * rh, lw = bh, w = Math.min(W - 40 * k, 640 * k);
   const x = Math.max(14 * k, W * 0.025), y = H - Math.max(14 * k, H * 0.03) - bh, r = 14 * k;
   ctx.save();
   // Schmale Schrift: normale Schrift waagerecht stauchen
   const T = (s, tx, ty, sz, al, col, b) => { ctx.save(); ctx.translate(tx, ty); ctx.scale(.82, 1); ctx.fillStyle = col; ctx.textAlign = al; ctx.textBaseline = 'middle'; ctx.font = `${b ? 'bold ' : ''}${sz}px ${F}`; ctx.fillText(s, 0, 0); ctx.restore(); };
-  const TW = (s, sz, b) => { ctx.save(); ctx.font = `${b ? 'bold ' : ''}${sz}px ${F}`; const m = ctx.measureText(s).width * .82; ctx.restore(); return m; };
+  const TW = (s, sz, b) => { ctx.save(); ctx.font = `${b ? 'bold ' : ''}${sz}px ${F}`; const t = ctx.measureText(s).width * .82; ctx.restore(); return t; };
   ctx.fillStyle = 'rgba(18,18,20,.93)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, bh, r) : ctx.rect(x, y, w, bh); ctx.fill();
   if (OVLOGO.complete && OVLOGO.naturalWidth) { const s = lw - 28 * k; ctx.save(); ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x + 14 * k, y + 14 * k, s, s, 12 * k) : ctx.rect(x + 14 * k, y + 14 * k, s, s); ctx.clip(); ctx.drawImage(OVLOGO, x + 14 * k, y + 14 * k, s, s); ctx.restore(); }
   ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(x + lw + 2 * k, y + 14 * k, 2 * k, bh - 28 * k);
-  const tx = x + lw + 22 * k, rx = x + w - 20 * k, remW = 96 * k, boxW = 44 * k, gap = 10 * k;
-  const cols = cfg.sets > 1 ? ['Sets', 'Legs'] : ['Legs'];
-  const colX = cols.map((_, i) => rx - remW - gap - (cols.length - i) * boxW - (cols.length - 1 - i) * gap + boxW / 2);
-  const fmt = cfg.sets > 1 ? `Best of ${2 * cfg.sets - 1} Sets` : `First to ${cfg.legs} ${cfg.legs > 1 ? 'Legs' : 'Leg'}`;
-  T(fmt, tx, y + pad + hh / 2, 21 * k, 'left', '#d3d6db', false);
-  cols.forEach((t, i) => T(t, colX[i], y + pad + hh / 2, 21 * k, 'center', '#d3d6db', false));
-  c.P.forEach((p, i) => {
+  const tx = x + lw + 22 * k, rx = x + w - 20 * k, remW = 96 * k, boxW = 44 * k, gap = 10 * k, nc = m.cols.length;
+  const colX = m.cols.map((_, i) => rx - remW - gap - (nc - i) * boxW - (nc - 1 - i) * gap + boxW / 2);
+  const right = nc ? colX[0] - boxW / 2 - gap : rx - 8 * k;
+  let hd = m.head; while (hd.length > 1 && TW(hd, 21 * k) > right - tx) hd = hd.slice(0, -1);
+  T(hd, tx, y + pad + hh / 2, 21 * k, 'left', '#d3d6db', false);
+  m.cols.forEach((t, i) => T(t, colX[i], y + pad + hh / 2, 21 * k, 'center', '#d3d6db', false));
+  m.rows.forEach((p, i) => {
     const cy = y + pad + hh + i * rh + rh / 2;
-    if (c.winner === null && c.turn === i) { ctx.fillStyle = '#f5b301'; ctx.beginPath(); ctx.arc(tx - 9 * k, cy, 5 * k, 0, 7); ctx.fill(); }
-    let nm = p.name.trim().toUpperCase();
-    const mx = colX[0] - boxW / 2 - gap - tx;
-    while (nm.length > 1 && TW(nm, 38 * k, true) > mx) nm = nm.slice(0, -1);
+    if (p.turn) { ctx.fillStyle = '#f5b301'; ctx.beginPath(); ctx.arc(tx - 9 * k, cy, 5 * k, 0, 7); ctx.fill(); }
+    let nm = p.name; const bigW = nc ? remW : 190 * k;
+    while (nm.length > 1 && TW(nm, 38 * k, true) > right - tx - (nc ? 0 : bigW)) nm = nm.slice(0, -1);
     T(nm, tx, cy, 38 * k, 'left', '#fff', true);
-    cols.forEach((t, ci) => {
-      ctx.fillStyle = OVCOL[i % 4]; ctx.fillRect(colX[ci] - boxW / 2, cy - 19 * k, boxW, 38 * k);
-      T(String(ci === cols.length - 1 ? p.legs : p.sets), colX[ci], cy, 34 * k, 'center', '#fff', true);
-    });
-    T(String(p.rem), rx, cy, 42 * k, 'right', '#fff', true);
+    (p.cells || []).forEach((v, ci) => { ctx.fillStyle = OVCOL[i % 4]; ctx.fillRect(colX[ci] - boxW / 2, cy - 19 * k, boxW, 38 * k); T(String(v), colX[ci], cy, 34 * k, 'center', '#fff', true); });
+    T(String(p.big), rx, cy, 42 * k, 'right', '#fff', true);
   });
   ctx.restore();
 }
@@ -2023,7 +2042,7 @@ function clipDropOne(e, i) {
 function clipDrop(id) { const e = CL.rec[id]; if (e) { clipDropOne(e, 0); clipDropOne(e, 1); } delete CL.rec[id]; ovDrop(id); }
 function clipOff() { Object.keys(CL.rec).forEach(clipDrop); }
 function clipTick() {
-  if (!match || !S.clip || !clipFmt()) return clipOff();
+  if (!(match || TS) || !S.clip || !clipFmt()) return clipOff();
   const srcs = clipSources(), L = S.clipL * 1000, now = Date.now();
   Object.keys(CL.rec).forEach(id => { if (srcs[id] !== CL.rec[id].src) clipDrop(id); });
   Object.entries(srcs).forEach(([id, src]) => {
@@ -2033,11 +2052,30 @@ function clipTick() {
     else if (!(e.r[0] && e.r[1])) { const a = e.r[0] || e.r[1]; if (now - a.t0 >= L) clipStartRec(e, e.r[0] ? 1 : 0); }
   });
 }
+// Stand fürs Auslösen der Clips (Match oder Training): n = Darts, vis = Aufnahmen, last() = Infos zur letzten Aufnahme
+function clipNow() {
+  if (match) {
+    const st = match.st, c = calc(st.cfg, st.ev);
+    return { n: st.ev.length, vis: nVis(c), last() {
+      const l = c.P.flatMap(p => p.v.map(v => ({ p, v }))).sort((a, b) => b.v.n - a.v.n)[0];
+      return { pi: c.P.indexOf(l.p), info: { name: l.p.name, sum: l.v.sum, bust: !!l.v.bust, win: c.winner !== null } };
+    } };
+  }
+  if (TS) {
+    const t = tcalc(TS);
+    if (TS.kind === 'leg') return { n: TS.ev.length, vis: nVis(t.c), last() { const v = t.c.P[0].v.at(-1); return { pi: -1, info: { name: TS.name, sum: v.sum, bust: !!v.bust, win: t.done } }; } };
+    return { n: TS.ev.length, vis: t.vis.length, last() {
+      const v = t.vis.at(-1), lab = TS.kind === 'fin' ? (v.ok ? 'Checkout ' + v.r : 'Rest ' + v.r + ' ✗') : TS.kind === 'fld' ? v.hits + ' Treffer' : null;
+      return { pi: -1, info: { name: TS.name, sum: v.sum ?? 0, bust: false, win: t.done, label: lab } };
+    } };
+  }
+  return null;
+}
 function clipStart() {
   clips.visit = clips.win = null; clipSeq++;
   clearInterval(CL.tm); CL.tm = null;
-  if (!match || !S.clip) return;
-  const st = match.st; cw = { n: st.ev.length, vis: nVis(calc(st.cfg, st.ev)) };
+  if (!(match || TS) || !S.clip) return;
+  const nw = clipNow(); cw = { n: nw.n, vis: nw.vis };
   CL.tm = setInterval(clipTick, 2000);
 }
 function clipStop() { clearInterval(CL.tm); CL.tm = null; clipOff(); clips.visit = clips.win = null; clipSeq++; }
@@ -2114,20 +2152,19 @@ function clipSnap(id) {
   });
 }
 async function clipWatch() {
-  if (!S.clip || !match) return;
-  const st = match.st, n = st.ev.length;
+  if (!S.clip || !(match || TS)) return;
+  const now = clipNow(), n = now.n;
   if (n === cw.n) return;
-  if (n < cw.n) { cw = { n, vis: nVis(calc(st.cfg, st.ev)) }; clips.visit = clips.win = null; clipSeq++; return; }
-  const c = calc(st.cfg, st.ev), vis = nVis(c), was = cw.vis; cw = { n, vis };
-  if (vis <= was) return;
-  const last = c.P.flatMap(p => p.v.map(v => ({ p, v }))).sort((a, b) => b.v.n - a.v.n)[0];
-  const info = { name: last.p.name, sum: last.v.sum, bust: !!last.v.bust, win: c.winner !== null }, cid = clipPick(c.P.indexOf(last.p));
-  const mine = match, seq = ++clipSeq;
+  if (n < cw.n) { cw = { n, vis: now.vis }; clips.visit = clips.win = null; clipSeq++; return; }
+  const was = cw.vis; cw = { n, vis: now.vis };
+  if (now.vis <= was) return;
+  const { pi, info } = now.last(), cid = clipPick(pi);
+  const mine = match || TS, seq = ++clipSeq;
   // Nachlauf: Die Punkte werden erst nach dem dritten Dart eingetragen. Der Clip läuft noch kurz weiter, damit der neue Stand im Video zu sehen ist
   await new Promise(r => setTimeout(r, CLIP_POST));
-  if (match !== mine || seq !== clipSeq) return;
+  if ((match || TS) !== mine || seq !== clipSeq) return;
   const cl = await clipSnap(cid);
-  if (match !== mine || seq !== clipSeq || !cl) return;
+  if ((match || TS) !== mine || seq !== clipSeq || !cl) return;
   Object.assign(cl, info);
   clips.visit = cl; if (info.win) clips.win = cl;
   render();
@@ -2137,7 +2174,7 @@ function clipBar() {
   if (!S.clip || !window.MediaRecorder) return '';
   const c = clips.visit;
   if (!c) return Object.keys(CL.rec).length ? '<div class="mute sm" style="text-align:center;margin:6px 0">● Clip-Aufnahme läuft</div>' : '';
-  return `<button class="ghost" style="width:100%;margin:6px 0" onclick="saveClip('visit')">🎬 Letzte Aufnahme speichern (${esc(c.name)}, ${c.bust ? 'Bust' : c.sum}, ${c.secs} s)</button>`;
+  return `<button class="ghost" style="width:100%;margin:6px 0" onclick="saveClip('visit')">🎬 Letzte Aufnahme speichern (${esc(c.name)}, ${c.label || (c.bust ? 'Bust' : c.sum)}, ${c.secs} s)</button>`;
 }
 async function saveClip(k) {
   const c = clips[k]; if (!c) return toast('Kein Clip vorhanden');
@@ -2245,7 +2282,7 @@ async function applyUrl() {
   const r = h[0] || '';
   let v = ROUTES[r] || 'home';
   if (r === 'training' && h[1] === 'lauf') { if (TS) { render(); return; } v = 'tsetup'; }
-  if (TS) { TS = null; camLeave(); unwake(); }
+  if (TS) { TS = null; clipStop(); camLeave(); unwake(); }
   if (r === 'admin' && h[1] === 'match' && AE) v = 'aedit';
   if (v === 'admin' && !adm) v = 'home';
   if (v === 'player' || v === 'hist' || v === 'duel' || v === 'stats') {

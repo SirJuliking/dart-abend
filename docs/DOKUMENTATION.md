@@ -286,3 +286,7 @@ Es gibt keine automatischen Tests im Repository. Bisher wurden Skripte mit Node 
 - **Nachlauf:** Clips enden `CLIP_POST` (3 s) nach dem Eintragen der Aufnahme. Weil die Punkte meist erst nach dem dritten Dart eingegeben werden, zeigt die eingebrannte Anzeige sonst während des ganzen Wurfs noch den alten Stand.
 
 - **Clipende:** Der MP4-Muxer des Browsers gibt ein Stück erst am nächsten Schlüsselbild aus. Mit dem Standardabstand (ca. 4 s) fehlte am Ende des Clips bis zu 4 s. `videoKeyFrameIntervalDuration: 1000` setzt den Abstand auf 1 s (Browser ohne diese Option ignorieren sie).
+
+## Clips im Training
+- Die Clip-Logik (`clipNow`, `clipStart`, `clipWatch`) arbeitet auf dem aktuellen Match **oder** der Trainingseinheit `TS`. Ausgelöst wird nach jeder abgeschlossenen Aufnahme, der „Gewinn-Clip“ ist der Clip der letzten Aufnahme, wenn die Einheit beendet ist.
+- Die eingebrannte Anzeige (`ovModel`/`ovBox`) zeigt bei Legs das Scoreboard wie im Match (mit „Training ·“ vor dem Format), bei Finishing, Scoring und Zielfeld zwei Zeilen mit den passenden Werten.
