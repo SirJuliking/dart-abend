@@ -290,3 +290,7 @@ Es gibt keine automatischen Tests im Repository. Bisher wurden Skripte mit Node 
 ## Clips im Training
 - Die Clip-Logik (`clipNow`, `clipStart`, `clipWatch`) arbeitet auf dem aktuellen Match **oder** der Trainingseinheit `TS`. Ausgelöst wird nach jeder abgeschlossenen Aufnahme, der „Gewinn-Clip“ ist der Clip der letzten Aufnahme, wenn die Einheit beendet ist.
 - Die eingebrannte Anzeige (`ovModel`/`ovBox`) zeigt bei Legs das Scoreboard wie im Match (mit „Training ·“ vor dem Format), bei Finishing, Scoring und Zielfeld zwei Zeilen mit den passenden Werten.
+
+## Training mit Kamera-Gerät
+- Das Trainingsgerät speichert die Einheit (`TR-…` in `matches`, `state.tr`) nach jedem Dart. „Zweites Gerät als Kamera verbinden“ speichert sie sofort und zeigt den Code.
+- Beitreten mit dem Code (`joinTrain`) lädt die Einheit, hört per Realtime (`postgres_changes`, Kanal `tr<id>`) auf Änderungen und zeigt sie im Zuschauermodus (`TS.watch`, ohne Eingabe). Kamera und Clips laufen auf diesem Gerät (`clipStart`, Anzeige aus `TS`). Es gibt keine Kameraverbindung zwischen den Geräten.
