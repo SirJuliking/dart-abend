@@ -54,8 +54,8 @@ Gebaut mit: reinem HTML, CSS und JavaScript in einer Datei (`index.html`), Supab
 | `config.js` | Supabase-URL und öffentlicher Schlüssel, optional TURN-Zugang für die Kamera |
 | `manifest.json` | App-Beschreibung für die Installation auf dem Homescreen |
 | `sw.js` | Minimaler Service Worker (macht installierbar, speichert nichts zwischen) |
-| `aufnehmen.html` | Seite zum Aufnehmen der eigenen Stimme (`/aufnehmen.html`, Zusatzpaket `?zusatz`, Zahlenpaket `?zahlen`) |
-| `ton/` | `sprache.wav/json` (Hauptpaket), `sprache2.wav/json` (Zusatzpaket), `sprache3.wav/json` (Zahlenpaket) |
+| `aufnehmen.html` | Seite zum Aufnehmen der eigenen Stimme (`/aufnehmen.html`, Zusatzpaket `?zusatz`, Zahlenpaket `?zahlen`, Namenspaket `?namen`) |
+| `ton/` | `sprache.wav/json` (Hauptpaket), `sprache2.wav/json` (Zusatzpaket), `sprache3.wav/json` (Zahlenpaket), `sprache4.wav/json` (Namen) |
 | `icons/` | App-Symbole |
 | `docs/` | Diese Dokumentation und die Update-Anleitungen |
 | `README.md` | Kurzbeschreibung |
@@ -214,6 +214,7 @@ Zugang: Einstellungen → Mehr → Admin-Bereich, Passwort **6789**. Reiter:
 - **Hauptpaket:** `ton/sprache.wav` + `ton/sprache.json` (eine lange Aufnahme, die JSON enthält die Schnittstellen je Ansage).
 - **Zusatzpaket:** `ton/sprache2.wav/json` mit `dart1`, `dart2`, `dart3`, `bust`.
 - **Zahlenpaket:** `ton/sprache3.wav/json` mit den Zahlen 0 und 21 bis 99 (ohne 25) und den neu aufgenommenen 2, 3, 4, 5. Aufnehmen mit `/aufnehmen.html?zahlen` (83 Begriffe, in Etappen möglich). Die Pakete werden in der Reihenfolge 1, 2, 3 geladen, spätere überschreiben gleiche Schlüssel.
+- **Namenspaket:** `ton/sprache4.wav/json` mit „gegen“, „Game on“ und den Namen der Mitspieler (Schlüssel `nm_<name>`, Umlaute ae/oe/ue). Namen tippt man auf `aufnehmen.html?namen` ein und kann sie später ergänzen. Beim Öffnen eines eigenen Matches (einmal pro Match und Gerät, nur vor dem ersten Dart) wird „<Name> gegen <Name>“ und „Game on“ gesprochen; fehlt ein Name, wird „Spieler eins/zwei“ genommen. Aufgenommene Namen werden auch bei „Leg für“, „Satz für“, „Spiel, Satz und Match“ und beim Checkout-Hinweis genutzt. Schalter: Einstellungen › Ton › Begrüßung mit Namen
 - Fehlt die Zahl einer Aufnahme (unter 100) im eigenen Paket, bleibt die Ansage still, damit keine Gerätestimme dazwischenkommt.
 - Aufnehmen: `/aufnehmen.html` (Hauptpaket) oder `/aufnehmen.html?zusatz`. Die Seite erzeugt zwei Dateien zum Herunterladen; diese in `ton/` hochladen und die alten ersetzen.
 - Fehlt ein Baustein, fällt die App für diese Ansage auf TTS zurück. Ausnahme: Ist ein Paket aktiv und `bust` fehlt, bleibt „Bust" still, damit nicht mitten im Satz die Stimme wechselt.

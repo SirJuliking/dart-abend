@@ -42,7 +42,7 @@ const items = [
   ...Array.from({ length: 81 }, (_, i) => 100 + i).filter(n => !BAD.includes(n)).map(n => ({ k: 'n' + n, num: n, say: W(n) + (n === 180 ? '!  (gern mit Schwung)' : '') }))
 ];
 // Zusatz-Modus (aufnehmen.html?zusatz): nur die neuen Ansagen, ergibt sprache2.wav und sprache2.json
-const MODE = location.search.includes('zahlen') ? 'zahlen' : location.search.includes('zusatz') ? 'zusatz' : '';
+const MODE = location.search.includes('namen') ? 'namen' : location.search.includes('zahlen') ? 'zahlen' : location.search.includes('zusatz') ? 'zusatz' : '';
 const ZUSATZ = MODE !== '';
 if (MODE === 'zahlen') {
   // Fehlende Zahlen (Aufnahme-Summen 0 und 21 bis 99 ohne 25) und neu aufnehmen: 2, 3, 4, 5. Ergibt sprache3.wav und sprache3.json
@@ -53,7 +53,20 @@ if (MODE === 'zusatz') {
   const NEU = [{ k: 'dart1', say: 'mit dem ersten Dart' }, { k: 'dart2', say: 'mit dem zweiten Dart' }, { k: 'dart3', say: 'mit dem dritten Dart' }, { k: 'bust', say: 'Bust' }];
   items.length = 0; items.push(...NEU);
 }
-const SUF = MODE === 'zusatz' ? '2' : MODE === 'zahlen' ? '3' : '';
+// Namen-Modus (aufnehmen.html?namen): Namen der Mitspieler plus "gegen" und "Game on". Ergibt sprache4.wav und sprache4.json
+const nk = n => 'nm_' + String(n).toLowerCase().trim().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+let NAMES = [];
+try { NAMES = JSON.parse(localStorage.getItem('rec-namen') || '[]'); } catch (e) {}
+function buildNames() {
+  items.length = 0;
+  items.push({ k: 'gegen', say: 'gegen' }, { k: 'gameon', say: 'Game on' }, ...NAMES.map(n => ({ k: nk(n), say: n })));
+}
+if (MODE === 'namen') buildNames();
+function saveNames() {
+  const v = document.getElementById('nl').value.split(/[\n,;]+/).map(x => x.trim()).filter(Boolean);
+  NAMES = [...new Set(v)]; localStorage.setItem('rec-namen', JSON.stringify(NAMES)); buildNames(); cur = 0; msgText = ''; render();
+}
+const SUF = MODE === 'namen' ? '4' : MODE === 'zusatz' ? '2' : MODE === 'zahlen' ? '3' : '';
 let cur = 0, rec = {}, mr = null, stream = null, chunks = [], recording = false, msgText = '', built = null;
 
 // Zwischenspeicher im Browser, damit nichts verloren geht
@@ -70,8 +83,9 @@ async function restore() {
 
 function render() {
   const it = items[cur], n = Object.keys(rec).length;
-  document.getElementById('app').innerHTML = `<h1>Stimme aufnehmen${MODE === 'zusatz' ? ' (Zusatz)' : MODE === 'zahlen' ? ' (Zahlen)' : ''}</h1>
-  <p class="mute">${MODE === 'zusatz' ? 'Nur die neuen Ansagen. Nimm sie mit demselben Mikrofon und im selben Raum auf wie das Hauptpaket. ' : MODE === 'zahlen' ? 'Nur die Zahlen 2, 3, 4, 5 (neu) und alle Zahlen, die im Hauptpaket fehlen (0 und 21 bis 99). Gleiches Mikrofon und derselbe Raum wie beim Hauptpaket. Du kannst in Etappen aufnehmen, der Stand bleibt im Browser gespeichert. ' : ''}Sprich jeden Begriff einzeln ein. Stille am Anfang und Ende wird automatisch entfernt.</p>
+  document.getElementById('app').innerHTML = `<h1>Stimme aufnehmen${MODE === 'namen' ? ' (Namen)' : MODE === 'zusatz' ? ' (Zusatz)' : MODE === 'zahlen' ? ' (Zahlen)' : ''}</h1>
+  <p class="mute">${MODE === 'namen' ? 'Die Wörter „gegen“ und „Game on“ plus die Namen deiner Mitspieler. Schreibe die Namen so, wie sie in der App eingetragen werden (Groß-/Kleinschreibung egal). Sprich jeden Namen einzeln, mit kurzer Pause davor und danach. ' : ''}${MODE === 'zusatz' ? 'Nur die neuen Ansagen. Nimm sie mit demselben Mikrofon und im selben Raum auf wie das Hauptpaket. ' : MODE === 'zahlen' ? 'Nur die Zahlen 2, 3, 4, 5 (neu) und alle Zahlen, die im Hauptpaket fehlen (0 und 21 bis 99). Gleiches Mikrofon und derselbe Raum wie beim Hauptpaket. Du kannst in Etappen aufnehmen, der Stand bleibt im Browser gespeichert. ' : ''}Sprich jeden Begriff einzeln ein. Stille am Anfang und Ende wird automatisch entfernt.</p>
+  ${MODE === 'namen' ? `<div class="card"><div class="mute">Namen (einer pro Zeile, beliebig viele, später ergänzbar)</div><textarea id="nl" rows="6" style="width:100%;margin-top:6px">${NAMES.join('\n')}</textarea><button onclick="saveNames()">Namen übernehmen</button></div>` : ''}
   <div class="bar"><i style="width:${n / items.length * 100}%"></i></div>
   <div class="mute">Aufgenommen: ${n} von ${items.length}</div>
   <div class="card"><div class="mute">${cur + 1} von ${items.length}</div>

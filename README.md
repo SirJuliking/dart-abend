@@ -13,7 +13,7 @@ Der Code ist von Claude geschrieben und wahrscheinlich nicht zu 100 % der beste.
 | `config.js` | Zugangsdaten für Supabase |
 | `manifest.json`, `sw.js` | Installierbare App (PWA), müssen im Hauptordner bleiben |
 | `aufnehmen.html` | Seite zum Aufnehmen der eigenen Stimme (`/aufnehmen.html`, Zusatz-Paket: `?zusatz`, Zahlen-Paket: `?zahlen`) |
-| `ton/` | Sprachaufnahmen: `sprache.wav/json` und Zusatz-Paket `sprache2.wav/json`, Zahlen-Paket `sprache3.wav/json` |
+| `ton/` | Sprachaufnahmen: `sprache.wav/json` und Zusatz-Paket `sprache2.wav/json`, Zahlen-Paket `sprache3.wav/json`, Namen-Paket `sprache4.wav/json` |
 | `icons/` | App-Symbole |
 | `docs/` | `DOKUMENTATION.md` (komplette Projektdokumentation) und Anleitungen (Update, Kamera, Training) |
 
