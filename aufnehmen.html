@@ -56,7 +56,8 @@ if (MODE === 'zusatz') {
 // Namen-Modus (aufnehmen.html?namen): Namen der Mitspieler plus "gegen" und "Game on". Ergibt sprache4.wav und sprache4.json
 const nk = n => 'nm_' + String(n).toLowerCase().trim().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
 let NAMES = [];
-try { NAMES = JSON.parse(localStorage.getItem('rec-namen') || '[]'); } catch (e) {}
+const START_NAMEN = ['Moritz','Julius','Lukas','Jakob Klein','Jakob Casadibola','BvBasti','Freddy','Noah','Nico','Jona','Jonathan','Jonas','Fridolin','Günther','Werner','Saïd','Lasse','Jürgen','Tim_Kleindienstlover<3','Dartmaster100','Rindfleischetikettierungsüberwachungsaufgabenübertragungsgesetz'];
+try { NAMES = JSON.parse(localStorage.getItem('rec-namen') || 'null') || START_NAMEN; } catch (e) { NAMES = START_NAMEN; }
 function buildNames() {
   items.length = 0;
   items.push({ k: 'gegen', say: 'gegen' }, { k: 'gameon', say: 'Game on' }, ...NAMES.map(n => ({ k: nk(n), say: n })));
