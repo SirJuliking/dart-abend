@@ -300,7 +300,7 @@ function matchView() {
     + (showPc ? `<div class="card win" style="margin:0 0 10px"><div class="mute sm">Spielercode (nur für Mitspieler)</div><div class="num" style="font-size:1.8rem">${esc(psec)}</div><button class="ghost" onclick="copyPc()">Kopieren</button></div>` : '');
   const bottom = c.winner !== null ? w : watch ? viewerPanel(c)
     : `<div class="hint">${hint && S.chk ? 'Checkout: <b>' + hint.join(', ') + '</b>' : '&nbsp;'}</div>${clipBar()}${pad()}`;
-  return `<div class="wrap"><div class="top"><button class="ghost" onclick="leave()">‹ Zurück</button>
+  return `<div class="wrap"><div class="top"><button class="ghost" onclick="leaveAsk()">‹ Zurück</button>
   <span class="mute">Zuschauer-Code <b style="color:var(--chalk)">${match.st.vc || match.id}</b></span>
   <span>${watch ? '' : `<button class="ghost" onclick="toggleCam()">${stream ? 'Kamera aus' : 'Kamera'}</button> `}<button class="ghost" onclick="toggleVoice()" aria-label="Ton an oder aus">${S.on ? '🔊' : '🔇'}</button> <button class="ghost" onclick="toggleSet()" aria-label="Einstellungen">⚙</button> <button class="ghost" onclick="${watch ? 'share(true)' : 'shareOpen=!shareOpen;render()'}">Teilen</button></span></div>${sh}${pc}
   ${introCard(c)}<div class="board" style="--n:${c.P.length}">${c.P.map((p, i) => col(p, i, c)).join('')}</div>
@@ -991,6 +991,7 @@ const CHANGELOG = [
     'Spiellevel (A+ bis D−) pro Modus aus den letzten 100 Legs des Spielers; ab 10 Legs, bis 100 Legs mit Kalibrierungsbalken',
     'Profil: neuer Tab „Statistik“ mit allen Werten über alle Spiele, Filter nach Modus und Zeitraum (letzte 10, 30, 100 Legs, dieses Jahr, gesamt) und der Formkurve je Modus',
     'Clips: Gespeicherte Videos waren oft nur wenige Sekunden lang (so lang wie der Abstand zwischen zwei Aufnahmen). Die Aufnahme läuft jetzt beim Speichern weiter, ein Clip ist wieder etwa 15 bis 30 Sekunden lang (einstellbar)',
+    'Der Zurück-Button im laufenden Match fragt jetzt nach, ob du wirklich verlassen willst (Mitspieler; Zuschauer und beendete Matches werden nicht gefragt)',
     'Spielvorstellung: Vor dem ersten Dart zeigt das Match die Werte der Spieler (Average, Siegrate, Checkout Rate, beste Doppel, 180er und Direktvergleich); lässt sich ausblenden oder in den Einstellungen abschalten',
     'Ton: Klick beim Eintragen jedes Darts (einstellbar) und Ansage jeder Aufnahme nach dem dritten Dart (jede, nur ab 100 oder aus); neues Zahlenpaket mit 0, 21 bis 99 und neu aufgenommenen 2 bis 5 (sprache3). Fehlt einmal eine Zahl im Paket, bleibt es bei dieser Aufnahme still',
     'Neues Match: optionaler Vorsprung (ein Spieler startet 100 Punkte tiefer, z. B. mit 401); Legs mit Vorsprung zählen als eigener Bereich'
@@ -1376,6 +1377,11 @@ async function joinCode() {
   if (raw.startsWith('TR-')) return toast('Code nicht gefunden');
   const [id, sec] = raw.split('-');
   openMatch(id, sec || null);
+}
+// Zurück-Button im laufenden Match: Mitspieler werden gefragt, Zuschauer und beendete Matches nicht
+function leaveAsk() {
+  if (match && !watch && calc(match.st.cfg, match.st.ev).winner === null && !confirm('Match verlassen? Mit deinem Spielercode kannst du wieder beitreten.')) return;
+  leave();
 }
 function leave(keep) {
   if (channel) db.removeChannel(channel);

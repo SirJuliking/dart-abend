@@ -123,6 +123,7 @@ Rechenregeln (Kurzfassung, Einzelheiten in der Spezifikation): Eine Bust-Aufnahm
 - **Endscreen:** drei Seiten nach der Spezifikation vom 02.12.2026 (Übersicht, Details, Checkout mit Zählern, Heatmap und Wurfverteilung). Berechnung und Darstellung stehen in `stats.js`.
 - **Profil, Tab „Statistik“:** dieselben Werte über alle Spiele eines Spielers (ohne Gegnerspalte), Filter nach Modus (Double, Master, Straight, Vorsprung) und Zeitraum (letzte 10/30/100 Legs, dieses Jahr, gesamt), dazu Formkurve je Modus.
 - **Spielvorstellung:** Solange im Match noch kein Dart eingetragen ist, zeigt eine Karte (`introCard`, Berechnung `Stats.intro`) Average (Form der letzten 100 Legs im Modus), Siegrate (alle Spiele), Checkout Rate im Modus, beste Doppel (ab 3 Versuchen), 180er und den Direktvergleich. Ausblendbar, in den Einstellungen abschaltbar (`S.intro`).
+- **Verlassen:** Der Zurück-Button im laufenden Match (`leaveAsk`) und die Zurück-Geste fragen Mitspieler, ob sie das Match wirklich verlassen wollen; Zuschauer und beendete Matches werden nicht gefragt.
 - **Vorsprung:** Im Neuen Match lässt sich ein Spieler mit 100 Punkten weniger starten (`cfg.sp`, z. B. `[401, 0]`). Solche Legs bilden für Spiellevel und Formkurve einen eigenen Bereich.
 - **Ranking** sortierbar, mit Verlaufsdiagramm (Punkt antippen oder mit der Maus darüberfahren zeigt Name, Average und Matchnummer).
 - **Profil** je Spieler: Kennzahlen, Dartscheibe mit Trefferverteilung (Heatmap) und **Tabellenansicht**, Duelle gegeneinander, Matchverlauf.
