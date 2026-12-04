@@ -796,7 +796,9 @@ async function loadTrain() {
   const { data } = await db.from('matches').select('id,created_at,updated_at,state').like('id', 'TR-%').order('created_at').limit(1000);
   TRN = data || [];
 }
-const trainAll = k => TRN.filter(r => r.state.tr && !r.state.del && r.state.tr.ev.length && r.state.tr.name.trim().toLowerCase() === k);
+// Eine Einheit zählt erst zur Statistik, wenn mindestens 1 Leg (Modus Leg) bzw. 1 Versuch/Aufnahme komplett beendet ist
+const trHas = s => { if (!s.ev || !s.ev.length) return false; const c = tcalc(s); return s.kind === 'leg' ? c.c.P.some(p => p.v.some(v => v.win)) : c.vis.length > 0; };
+const trainAll = k => TRN.filter(r => r.state.tr && !r.state.del && trHas(r.state.tr) && r.state.tr.name.trim().toLowerCase() === k);
 const trainOf = k => trainAll(k).filter(r => !r.state.tr.x);
 async function trainRestore() {
   const rows = trainAll(pk).filter(r => r.state.tr.x);
@@ -1045,6 +1047,7 @@ async function admRpcTest() {
 let clTab = 'web';
 const CHANGELOG = [
   { d: '04.12.2026', web: [
+    'Training: Eine Einheit zählt erst zur Statistik, wenn mindestens 1 Leg (bzw. 1 Versuch) komplett beendet ist',
     'Training: Wer mit „Zurück“ aus einer laufenden Einheit geht, sieht sie jetzt sofort als „Unterbrochene Einheit“ und kann sie fortsetzen',
     'Training: „Unterbrochene Einheit“ lässt sich mit „Verwerfen“ als beendet markieren; Profile ohne Daten zeigen den Namen in der richtigen Schreibweise',
     'Angelegte Profile ohne Spiele (in der Konfiguration unter „pl“) erscheinen als Namensvorschläge bei neuen Matches und im Training',
