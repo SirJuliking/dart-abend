@@ -749,6 +749,12 @@ async function joinTrain(id) {
   mult = 1; wake(); clipStart(); render(); scrollTo(0, 0);
 }
 function trainLeave() {
+  // Einheit lokal in die Liste legen, damit "Unterbrochene Einheit / Fortsetzen" sofort erscheint (nicht erst nach dem nächsten Laden)
+  if (TS && !TS.watch && TS.ev && TS.ev.length) {
+    const now = new Date().toISOString(), st = JSON.parse(JSON.stringify(TS)), row = TRN.find(x => x.id === st.id);
+    if (row) { row.state = { ...row.state, tr: st }; row.updated_at = now; } else TRN.push({ id: st.id, created_at: now, updated_at: now, state: { tr: st } });
+    trAt = Date.now();
+  }
   tchOff(); TS = null; clipStop(); camLeave(); unwake(); view = 'tsetup'; loadKnown(); render();
 }
 function tdart(x) {
@@ -1039,6 +1045,7 @@ async function admRpcTest() {
 let clTab = 'web';
 const CHANGELOG = [
   { d: '04.12.2026', web: [
+    'Training: Wer mit „Zurück“ aus einer laufenden Einheit geht, sieht sie jetzt sofort als „Unterbrochene Einheit“ und kann sie fortsetzen',
     'Training: „Unterbrochene Einheit“ lässt sich mit „Verwerfen“ als beendet markieren; Profile ohne Daten zeigen den Namen in der richtigen Schreibweise',
     'Angelegte Profile ohne Spiele (in der Konfiguration unter „pl“) erscheinen als Namensvorschläge bei neuen Matches und im Training',
   ] },
