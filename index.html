@@ -612,7 +612,7 @@ function board(f) {
 function playerView() {
   const o = profile(pk), tr = trainOf(pk), nHid = trainAll(pk).length - tr.length, back = `<div class="top"><button class="ghost" onclick="backTo(pfrom)">‹ ${pfrom === 'stats' ? 'Ranking' : 'Training'}</button><button class="ghost" onclick="toggleSet()" aria-label="Einstellungen">⚙</button></div>`;
   const rest = nHid ? `<button class="ghost" style="width:100%;margin-top:8px" onclick="trainRestore()">Ausgeblendete Trainingsdaten zurückholen (${nHid})</button>` : '';
-  if (!o.g && !tr.length) return `<div class="wrap">${back}<h1>${esc(pk)}</h1><p class="mute">Keine sichtbaren Daten.</p>${rest}</div>`;
+  if (!o.g && !tr.length) return `<div class="wrap">${back}<h1>${esc((HID.pl || []).concat(knownAll).find(n => n.toLowerCase() === pk) || pk)}</h1><p class="mute">Noch keine sichtbaren Daten.</p>${rest}</div>`;
   const tabs = `<div class="seg"><button class="${ptab === 'm' && o.g ? 'on' : ''}" onclick="ptab='m';render()">Matches</button><button class="${ptab === 's' && o.g ? 'on' : ''}" onclick="ptab='s';render()">Statistik</button><button class="${ptab === 't' || !o.g ? 'on' : ''}" onclick="ptab='t';render()">Training</button></div>`;
   if (ptab === 's' && o.g) return `<div class="wrap">${back}<h1><span class="dot" style="background:${colorOf(o.n)}"></span>${esc(o.n)}</h1>${tabs}${totalStats(pk)}</div>`;
   if (ptab === 't' || !o.g) return `<div class="wrap">${back}<h1>${esc(o.g ? o.n : tr[0].state.tr.name)}</h1>${o.g ? tabs : ''}${trainTab(tr)}${rest}</div>`;
@@ -812,6 +812,12 @@ function trainCand() {
   const t = r => new Date(r.updated_at || r.created_at).getTime();
   return TRN.filter(r => { const s = r.state.tr; return s && !r.state.del && !s.x && !s.done && s.ev && s.ev.length && Date.now() - t(r) < 12 * 3600e3 && !tcalc(s).done; }).sort((a, b) => t(b) - t(a))[0] || null;
 }
+async function trainDismiss(id) {
+  const r = TRN.find(x => x.id === id); if (!r) return;
+  r.state.tr.done = true; render();
+  const { error } = await db.from('matches').update({ state: r.state }).eq('id', id);
+  if (error) toast('Speichern fehlgeschlagen');
+}
 function trainResume(id) {
   const r = TRN.find(x => x.id === id); if (!r) return;
   TS = JSON.parse(JSON.stringify(r.state.tr)); delete TS.watch; TS.saved = 1; TS.done = false;
@@ -820,7 +826,7 @@ function trainResume(id) {
 function tsetup() {
   if (Date.now() - trAt > 20000) { trAt = Date.now(); loadTrain().then(() => { trAt = Date.now(); if (view === 'tsetup' && !TS && !match) render(); }); }
   const cand = trainCand(), mins = cand ? Math.max(1, Math.round((Date.now() - new Date(cand.updated_at || cand.created_at)) / 60000)) : 0;
-  const resume = cand ? `<div class="card win"><div class="mute sm">Unterbrochene Einheit</div><p><b>${TK[cand.state.tr.kind]}</b>, ${esc(cand.state.tr.name)}, ${cand.state.tr.ev.length} Darts, zuletzt vor ${mins} Min.</p><button class="main" onclick="trainResume('${cand.id}')">Fortsetzen</button></div>` : '';
+  const resume = cand ? `<div class="card win"><div class="mute sm">Unterbrochene Einheit</div><p><b>${TK[cand.state.tr.kind]}</b>, ${esc(cand.state.tr.name)}, ${cand.state.tr.ev.length} Darts, zuletzt vor ${mins} Min.</p><button class="main" onclick="trainResume('${cand.id}')">Fortsetzen</button><button class="ghost" style="width:100%;margin-top:8px" onclick="trainDismiss('${cand.id}')">Verwerfen (als beendet markieren)</button></div>` : '';
   const opt = (arr, cur, f) => arr.map(n => `<option value="${n}" ${cur === n ? 'selected' : ''}>${f(n)}</option>`).join('');
   const seg = (cur, list, fn) => `<div class="seg">${list.map(([v, l]) => `<button class="${cur === v ? 'on' : ''}" onclick="${fn}">${l}</button>`.replace('$V', typeof v === 'string' ? "'" + v + "'" : v)).join('')}</div>`;
   const cnt = opt([10, 20, 30, 0], tn, n => n ? n + ' Aufnahmen' : 'Offen (selbst beenden)');
@@ -1033,6 +1039,7 @@ async function admRpcTest() {
 let clTab = 'web';
 const CHANGELOG = [
   { d: '04.12.2026', web: [
+    'Training: „Unterbrochene Einheit“ lässt sich mit „Verwerfen“ als beendet markieren; Profile ohne Daten zeigen den Namen in der richtigen Schreibweise',
     'Angelegte Profile ohne Spiele (in der Konfiguration unter „pl“) erscheinen als Namensvorschläge bei neuen Matches und im Training',
   ] },
   { d: '03.12.2026', web: [
