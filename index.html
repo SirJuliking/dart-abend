@@ -389,13 +389,13 @@ function endView(c) {
 const PAL = ['#3DAA74', '#E4483D', '#F2C14E', '#5AA9E6', '#B08BDB', '#F28C4E', '#4FD1C5', '#E879A6'];
 let TS = null, TRN = [], pfrom = 'stats', ptab = 'm', tname = '', tkind = 'fin', tvar = 'free', tn = 10, trange = 170, tgoal = 0, tfield = 'T20', tstart = 501, tlegs = 3, trule = 'double', tpool = {};
 try { tname = localStorage.getItem('dn') || ''; } catch (e) {}
-let HID = { hp: [], hm: [], hs: [], ac: 10 }, ROWS = [], VIS = [], SC = null, known = [], knownAll = [], chipEdit = false, edit = false, pk = '', duelA = '', duelB = '', histF = '', RK = [];
+let HID = { hp: [], hm: [], hs: [], pl: [], ac: 10 }, ROWS = [], VIS = [], SC = null, known = [], knownAll = [], chipEdit = false, edit = false, pk = '', duelA = '', duelB = '', histF = '', RK = [];
 const colorOf = n => PAL[SC.list.map(s => s.n.toLowerCase()).sort().indexOf(n.toLowerCase()) % PAL.length];
 const pc0 = (a, b) => b ? Math.round(a / b * 100) + '%' : '–';
 const dt = x => { const d = new Date(x); return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); };
 async function loadHid() {
   const { data } = await db.from('matches').select('state').eq('id', '_CONFIG').maybeSingle();
-  if (data && data.state) HID = { hp: data.state.hp || [], hm: data.state.hm || [], hs: data.state.hs || [], ac: data.state.ac ?? 10 };
+  if (data && data.state) HID = { hp: data.state.hp || [], hm: data.state.hm || [], hs: data.state.hs || [], pl: data.state.pl || [], ac: data.state.ac ?? 10 };
 }
 async function saveHid() {
   const { error } = await db.from('matches').upsert({ id: '_CONFIG', state: HID, finished: false });
@@ -407,6 +407,8 @@ async function loadKnown() {
   if (error) { const r = await db.from('matches').select('state').neq('id', '_CONFIG').not('id', 'like', 'TR-%').limit(300); data = (r.data || []).map(x => ({ cfg: x.state.cfg, del: x.state.del })); }
   const cnt = {};
   (data || []).forEach(x => !x.del && x.cfg && x.cfg.players && x.cfg.players.forEach(n => { const k = n.trim(); cnt[k] = (cnt[k] || 0) + 1; }));
+  // Angelegte Profile (HID.pl) ohne Spiele erscheinen ebenfalls als Vorschläge, hinter den Spielern mit Spielen
+  (HID.pl || []).forEach(n => { if (!Object.keys(cnt).some(k => k.toLowerCase() === n.toLowerCase())) cnt[n] = 0; });
   const old = JSON.stringify(known);
   knownAll = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]); refreshKnown();
   if (!match && ['home', 'new', 'tsetup'].includes(view) && old !== JSON.stringify(known) && document.activeElement.tagName !== 'INPUT') render();
@@ -1030,6 +1032,9 @@ async function admRpcTest() {
 }
 let clTab = 'web';
 const CHANGELOG = [
+  { d: '04.12.2026', web: [
+    'Angelegte Profile ohne Spiele (in der Konfiguration unter „pl“) erscheinen als Namensvorschläge bei neuen Matches und im Training',
+  ] },
   { d: '03.12.2026', web: [
     'Training: Nach einem Absturz oder Neuladen gibt es im Training oben „Unterbrochene Einheit › Fortsetzen“ (letzte 12 Stunden), die gespielten Darts bleiben erhalten',
     'Clip-Aufnahme schont das Gerät: Bild höchstens 960 Pixel breit, 20 Bilder pro Sekunde, geringere Datenrate (gegen Tab-Abstürze auf schwächeren Geräten)',

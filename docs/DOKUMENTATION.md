@@ -299,3 +299,6 @@ Es gibt keine automatischen Tests im Repository. Bisher wurden Skripte mit Node 
 ## Absturz-Schutz
 - Trainingseinheiten werden nach jedem Dart gespeichert. `trainCand()` findet die letzte nicht beendete Einheit (12 h) und `trainResume()` setzt sie fort; die Statistik zählt dabei nur vollständige Legs, ein angefangenes Leg wird beim Fortsetzen weitergespielt.
 - Die eingebrannte Clip-Aufnahme nutzt höchstens 960 px Breite, 20 Bilder/s und 0,8 bis 1,2 MBit/s, um Speicher und Encoder zu schonen.
+
+## Profile anlegen
+- Ein Profil entsteht normalerweise automatisch durch Matches oder Trainings. Namen ohne Spiele stehen in `_CONFIG.state.pl` (Liste der Anzeigenamen) und werden von `loadKnown` als Vorschläge ergänzt; Ranking und Profilseite zeigen sie, sobald es Daten gibt. Nach Umbenennen/Zusammenführen in der Admin-Ansicht bleibt `pl` unverändert.
